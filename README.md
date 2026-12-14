@@ -16,16 +16,12 @@ Runs on the phone by itself, with no PC needed. Built for the Lumia 950 (ARM, bu
 
 ## Build and install
 
-1. Get the logos from your own MixRadio XAP (or use `-Placeholder`):
-   ```powershell
-   .\tools\import-mixradio-assets.ps1 -Xap "path\to\MixRadio.xap"
-   ```
-2. Build with Visual Studio 2022 (UWP workload, ARM tools). It needs a signing key
+1. Build with Visual Studio 2022 (UWP workload, ARM tools). It needs a signing key
    `MetroTunes_TemporaryKey.pfx`, which is not in the repo:
    ```powershell
    & "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\amd64\MSBuild.exe" MetroTunes.csproj /restore /p:Configuration=Release /p:Platform=ARM /p:UapAppxPackageBuildMode=SideloadOnly
    ```
-3. Turn on Developer mode and Device Portal on the phone, plug it in by USB, and install
+2. Turn on Developer mode and Device Portal on the phone, plug it in by USB, and install
    the `.appx` from `AppPackages\` with its `Dependencies\arm` files at `http://127.0.0.1:10080`.
 
 ## Sign-in setup (one time)
@@ -36,8 +32,6 @@ secret, and enter the code shown at google.com/device.
 
 ## To do
 
-- [ ] Test everything on the phone (sign-in, playback, live tile, transitions)
-- [ ] Screenshots for this README
 - [ ] Artist bio on the artist "about" page
 - [ ] Offline mixes / downloads
 - [ ] Lyrics
