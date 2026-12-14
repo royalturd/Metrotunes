@@ -40,7 +40,7 @@ namespace MetroTunes
             var frame = Window.Current.Content as Frame;
             if (frame == null)
             {
-                frame = new Frame();
+                frame = new Frame { ContentTransitions = null }; // Nav plays MixRadio's transitions
                 frame.NavigationFailed += (s, a) => Debug.WriteLine("Navigation failed: " + a.Exception);
                 Window.Current.Content = frame;
                 SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
@@ -52,12 +52,7 @@ namespace MetroTunes
 
         private static void OnBackRequested(object sender, BackRequestedEventArgs e)
         {
-            var frame = Window.Current.Content as Frame;
-            if (frame != null && frame.CanGoBack)
-            {
-                e.Handled = true;
-                frame.GoBack();
-            }
+            if (Nav.Back()) e.Handled = true;
         }
 
         private static void OnUnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
@@ -277,10 +272,10 @@ namespace MetroTunes
                     break;
                 case ItemKind.Album:
                 case ItemKind.Playlist:
-                    frame.Navigate(typeof(CollectionPage), it);
+                    Nav.Go(typeof(CollectionPage), it);
                     break;
                 case ItemKind.Artist:
-                    frame.Navigate(typeof(ArtistPage), it);
+                    Nav.Go(typeof(ArtistPage), it);
                     break;
             }
         }

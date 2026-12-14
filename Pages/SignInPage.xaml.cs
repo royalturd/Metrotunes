@@ -146,8 +146,7 @@ namespace MetroTunes
                 await Google.FinishSignInAsync(dc, cts.Token);
                 if (cts.IsCancellationRequested) return;
                 _cts = null;
-                if (Frame.CanGoBack) Frame.GoBack();
-                else Refresh();
+                if (!Nav.Back()) Refresh();
             }
             catch (OperationCanceledException)
             {

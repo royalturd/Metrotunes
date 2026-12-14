@@ -154,16 +154,16 @@ namespace MetroTunes
 
         private void NowTile_Click(object sender, RoutedEventArgs e)
         {
-            if (Player.Instance.Current != null) Frame.Navigate(typeof(NowPlayingPage));
+            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
             else PlayMe_Click(sender, e);
         }
 
         private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
         {
-            if (Player.Instance.Current != null) Frame.Navigate(typeof(NowPlayingPage));
+            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
         }
 
-        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(NowPlayingPage), "queue");
+        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(NowPlayingPage), "queue");
 
         /// <summary>"play me": a radio from a liked song, else a recent track, else the first home song.</summary>
         private async void PlayMe_Click(object sender, RoutedEventArgs e)
@@ -376,7 +376,7 @@ namespace MetroTunes
         {
             var it = e.ClickedItem as Item;
             if (it == null) return;
-            if (!string.IsNullOrEmpty(it.Id)) Frame.Navigate(typeof(ArtistPage), it);
+            if (!string.IsNullOrEmpty(it.Id)) Nav.Go(typeof(ArtistPage), it);
             else if (it.Track != null) Player.Instance.PlayRadio(it.Track);   // no artist id: play their song's radio
         }
 
@@ -390,10 +390,10 @@ namespace MetroTunes
         private void LibPlaylist_Click(object sender, ItemClickEventArgs e)
         {
             var it = e.ClickedItem as Item;
-            if (it != null) Frame.Navigate(typeof(CollectionPage), new CollectionArgs { Item = it, FromLibrary = true });
+            if (it != null) Nav.Go(typeof(CollectionPage), new CollectionArgs { Item = it, FromLibrary = true });
         }
 
-        private void SignIn_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SignInPage));
+        private void SignIn_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SignInPage));
 
         private void BlurMenu_Click(object sender, RoutedEventArgs e)
         {
@@ -403,7 +403,7 @@ namespace MetroTunes
 
         private void Liked_Click(object sender, RoutedEventArgs e)
         {
-            Frame.Navigate(typeof(CollectionPage), new CollectionArgs
+            Nav.Go(typeof(CollectionPage), new CollectionArgs
             {
                 Item = new Item { Kind = ItemKind.Playlist, Id = CollectionPage.LikedId, Title = "liked songs" },
                 FromLibrary = true,

@@ -170,14 +170,14 @@ namespace MetroTunes
         {
             var t = Player.Instance.Current;
             if (t == null || string.IsNullOrEmpty(t.ArtistId)) return;
-            Frame.Navigate(typeof(ArtistPage), new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
+            Nav.Go(typeof(ArtistPage), new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
         }
 
         private void Album_Click(object sender, RoutedEventArgs e)
         {
             var t = Player.Instance.Current;
             if (t == null || string.IsNullOrEmpty(t.AlbumId)) return;
-            Frame.Navigate(typeof(CollectionPage),
+            Nav.Go(typeof(CollectionPage),
                 new Item { Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album, Subtitle = t.Artist, ThumbUrl = t.ThumbUrl });
         }
 

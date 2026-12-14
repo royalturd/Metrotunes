@@ -74,6 +74,7 @@
     <Compile Include="Core\Streams.cs" />
     <Compile Include="Services\Player.cs" />
     <Compile Include="Services\LiveTile.cs" />
+    <Compile Include="Services\Nav.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

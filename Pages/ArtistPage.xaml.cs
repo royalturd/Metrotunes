@@ -155,7 +155,7 @@ namespace MetroTunes
 
         private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
         {
-            if (Player.Instance.Current != null) Frame.Navigate(typeof(NowPlayingPage));
+            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
         }
     }
 }
