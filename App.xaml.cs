@@ -45,6 +45,7 @@ namespace MetroTunes
                 Window.Current.Content = frame;
                 SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
                 Screensaver.Init(frame);
+                LockScreenArt.Init();
             }
             if (frame.Content == null)
                 frame.Navigate(typeof(MainPage), e.Arguments);

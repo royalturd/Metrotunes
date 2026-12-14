@@ -139,6 +139,7 @@ namespace MetroTunes
             RepeatToggle.Foreground = p.Repeat ? accent : white;
             BlurToggle.Foreground = Backdrop.Blur ? accent : white;
             ScreensaverToggle.Foreground = Screensaver.Enabled ? accent : white;
+            LockArtToggle.Foreground = LockScreenArt.Enabled ? accent : white;
 
             UpdateQueue();
             UpdatePosition();
@@ -213,6 +214,13 @@ namespace MetroTunes
             _heldScreensaver = true;
             if (!Screensaver.Enabled) { Screensaver.Enabled = true; PaintScreensaver(); }
             Screensaver.Show();
+        }
+
+        private void LockArt_Click(object sender, RoutedEventArgs e)
+        {
+            LockScreenArt.Enabled = !LockScreenArt.Enabled;
+            LockArtToggle.Foreground =
+                (Brush)Application.Current.Resources[LockScreenArt.Enabled ? "MixAccentBrush" : "WhiteBrush"];
         }
 
         private void PaintScreensaver()

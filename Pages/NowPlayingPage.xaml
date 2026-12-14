@@ -94,6 +94,9 @@
                         <!-- Zune-style screensaver on/off (TV monitor glyph); hold to preview it now -->
                         <Button x:Name="ScreensaverToggle" Style="{StaticResource GlyphButton}" Content="&#xE7F4;"
                                 Click="Screensaver_Click" Holding="Screensaver_Holding" />
+                        <!-- Zune-style album art on the phone's lock screen on/off (lock glyph) -->
+                        <Button x:Name="LockArtToggle" Style="{StaticResource GlyphButton}" Content="&#xE72E;"
+                                Click="LockArt_Click" />
                     </StackPanel>
                 </Grid>
             </PivotItem>

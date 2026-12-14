@@ -76,6 +76,7 @@
     <Compile Include="Services\LiveTile.cs" />
     <Compile Include="Services\Nav.cs" />
     <Compile Include="Services\Screensaver.cs" />
+    <Compile Include="Services\LockScreenArt.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
