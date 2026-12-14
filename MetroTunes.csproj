@@ -73,6 +73,7 @@
     <Compile Include="Core\MusicParser.cs" />
     <Compile Include="Core\Streams.cs" />
     <Compile Include="Services\Player.cs" />
+    <Compile Include="Services\LiveTile.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>

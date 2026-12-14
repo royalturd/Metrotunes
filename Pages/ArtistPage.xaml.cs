@@ -33,7 +33,7 @@ namespace MetroTunes
             NowPlayingBarButton.IsEnabled = Player.Instance.Current != null;
             if (_item == null) return;
             NameTitle.Text = Ui.Lower(_item.Title);
-            BackArt.Source = Ui.Bitmap(_item.ThumbUrl, 480);
+            Backdrop.Apply(BackArt, _item.ThumbUrl, 480);
             ArtistArt.Source = Ui.Bitmap(_item.ThumbUrl, 320);
             var ignored = LoadAsync();
         }
@@ -52,7 +52,7 @@ namespace MetroTunes
                 if (!string.IsNullOrEmpty(info.Name)) NameTitle.Text = Ui.Lower(info.Name);
                 if (!string.IsNullOrEmpty(info.ThumbUrl))
                 {
-                    BackArt.Source = Ui.Bitmap(info.ThumbUrl, 720);
+                    Backdrop.Apply(BackArt, info.ThumbUrl, 720);
                     ArtistArt.Source = Ui.Bitmap(info.ThumbUrl, 320);
                 }
 

@@ -113,6 +113,7 @@
             </AppBarButton>
             <CommandBar.SecondaryCommands>
                 <AppBarButton Label="account" Click="SignIn_Click" />
+                <AppBarToggleButton x:Name="BlurMenu" Label="blur background" Click="BlurMenu_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>

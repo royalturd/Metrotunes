@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
 using System.Threading.Tasks;
 using MetroTunes.Core;
@@ -8,7 +9,9 @@ using MetroTunes.Services;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.Data.Json;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
+using Windows.Storage.Streams;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -109,6 +112,119 @@ namespace MetroTunes
                 Debug.WriteLine("ShowStatus failed: " + ex.Message);
             }
         }
+    }
+
+    /// <summary>
+    /// Page background art, optionally blurred. The blur is done in code, without Win2D:
+    /// the art is decoded at 96 px, box-blurred three times (close to a Gaussian), and shown
+    /// stretched. It costs very little on the phone and works on build 15063.
+    /// Call from the UI thread only.
+    /// </summary>
+    public static class Backdrop
+    {
+        private const string Key = "blur_bg";
+        private const int Size = 96;      // decode size of the long side
+        private const int Radius = 5;     // per box pass, in pixels at Size
+        private const int CacheMax = 4;
+
+        private static readonly List<KeyValuePair<string, WriteableBitmap>> Cache =
+            new List<KeyValuePair<string, WriteableBitmap>>();
+
+        /// <summary>The "blur background" setting, off by default.</summary>
+        public static bool Blur
+        {
+            get { return ApplicationData.Current.LocalSettings.Values[Key] as bool? ?? false; }
+            set { ApplicationData.Current.LocalSettings.Values[Key] = value; }
+        }
+
+        /// <summary>Shows url's art in target: blurred when the setting is on, else sharp at sharpWidth.</summary>
+        public static async void Apply(Image target, string url, int sharpWidth)
+        {
+            target.Tag = url; // newest request wins when loads overlap
+            var u = Ui.Img(url);
+            if (u == null || !Blur)
+            {
+                target.Source = Ui.Bitmap(url, sharpWidth);
+                return;
+            }
+            foreach (var c in Cache)
+                if (c.Key == url) { target.Source = c.Value; return; }
+
+            try
+            {
+                var wb = await MakeAsync(u);
+                Cache.Add(new KeyValuePair<string, WriteableBitmap>(url, wb));
+                if (Cache.Count > CacheMax) Cache.RemoveAt(0);
+                if (target.Tag as string == url && Blur) target.Source = wb;
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine("blur failed: " + e.Message);
+                if (target.Tag as string == url) target.Source = Ui.Bitmap(url, sharpWidth);
+            }
+        }
+
+        private static async Task<WriteableBitmap> MakeAsync(Uri u)
+        {
+            var buf = await Http.Client.GetBufferAsync(u);
+            using (var ms = new InMemoryRandomAccessStream())
+            {
+                await ms.WriteAsync(buf);
+                ms.Seek(0);
+                var dec = await BitmapDecoder.CreateAsync(ms);
+                double s = (double)Size / Math.Max(dec.PixelWidth, dec.PixelHeight);
+                uint w = Math.Max(1u, (uint)Math.Round(dec.PixelWidth * s));
+                uint h = Math.Max(1u, (uint)Math.Round(dec.PixelHeight * s));
+                var tf = new BitmapTransform
+                {
+                    ScaledWidth = w,
+                    ScaledHeight = h,
+                    InterpolationMode = BitmapInterpolationMode.Fant,
+                };
+                var pd = await dec.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+                    tf, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
+                var px = pd.DetachPixelData();
+                for (int i = 0; i < 3; i++) BoxBlur(px, (int)w, (int)h, Radius);
+
+                var wb = new WriteableBitmap((int)w, (int)h);
+                using (var st = wb.PixelBuffer.AsStream()) st.Write(px, 0, px.Length);
+                wb.Invalidate();
+                return wb;
+            }
+        }
+
+        /// <summary>One separable box blur (horizontal then vertical) over BGRA pixels, edges clamped.</summary>
+        private static void BoxBlur(byte[] p, int w, int h, int r)
+        {
+            var tmp = new byte[p.Length];
+            Pass(p, tmp, w, h, r, true);
+            Pass(tmp, p, w, h, r, false);
+        }
+
+        private static void Pass(byte[] src, byte[] dst, int w, int h, int r, bool horizontal)
+        {
+            int lines = horizontal ? h : w;
+            int len = horizontal ? w : h;
+            int step = horizontal ? 4 : w * 4;
+            int div = 2 * r + 1;
+            for (int line = 0; line < lines; line++)
+            {
+                int start = horizontal ? line * w * 4 : line * 4;
+                for (int c = 0; c < 4; c++)
+                {
+                    int sum = 0;
+                    for (int k = -r; k <= r; k++) sum += src[start + Clamp(k, len) * step + c];
+                    for (int i = 0; i < len; i++)
+                    {
+                        dst[start + i * step + c] = (byte)(sum / div);
+                        sum += src[start + Clamp(i + r + 1, len) * step + c]
+                             - src[start + Clamp(i - r, len) * step + c];
+                    }
+                }
+            }
+        }
+
+        private static int Clamp(int i, int len) => i < 0 ? 0 : (i >= len ? len - 1 : i);
     }
 
     /// <summary>Small UI helpers shared by the pages (also used from x:Bind function bindings).</summary>

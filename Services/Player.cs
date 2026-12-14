@@ -305,7 +305,11 @@ namespace MetroTunes.Services
                     }
                 }
                 // Record only once the stream actually plays, once per item.
-                if (now != null) Recent.AddTrack(now);
+                if (now != null)
+                {
+                    Recent.AddTrack(now);
+                    LiveTile.Show(now);
+                }
             }
             Raise();
         }

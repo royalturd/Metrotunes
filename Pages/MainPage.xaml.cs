@@ -49,7 +49,8 @@ namespace MetroTunes
             // here is undone in OnNavigatedFrom.
             Player.Instance.Changed += OnPlayerChanged;
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
-            _shownId = null;
+            _shownId = null; // also re-applies the backdrop if blur was toggled elsewhere
+            BlurMenu.IsChecked = Backdrop.Blur;
             UpdatePlayer();
             LoadRecentTiles();
             RecentSearches.ItemsSource = Recent.Searches();
@@ -103,7 +104,7 @@ namespace MetroTunes
             {
                 _shownId = t.VideoId;
                 NowArt.Source = Ui.Bitmap(t.ThumbUrl, 480);
-                BackArt.Source = Ui.Bitmap(t.ThumbUrl, 720);
+                Backdrop.Apply(BackArt, t.ThumbUrl, 720);
                 NowName.Text = t.Title ?? "";
                 NowName.Visibility = Ui.Show(Ui.Img(t.ThumbUrl) == null);
                 LoadRecentTiles();
@@ -393,6 +394,12 @@ namespace MetroTunes
         }
 
         private void SignIn_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SignInPage));
+
+        private void BlurMenu_Click(object sender, RoutedEventArgs e)
+        {
+            Backdrop.Blur = BlurMenu.IsChecked == true;
+            Backdrop.Apply(BackArt, Player.Instance.Current?.ThumbUrl, 720);
+        }
 
         private void Liked_Click(object sender, RoutedEventArgs e)
         {

@@ -111,7 +111,7 @@ namespace MetroTunes
                 SongTitle.Text = "nothing playing";
                 SongArtist.Text = "";
                 Art.Source = null;
-                BackArt.Source = null;
+                Backdrop.Apply(BackArt, null, 0);
                 _shownId = null;
                 UpdateAbout(null);
             }
@@ -121,7 +121,7 @@ namespace MetroTunes
                 SongTitle.Text = t.Title ?? "";
                 SongArtist.Text = t.Artist ?? "";
                 Art.Source = Ui.Bitmap(t.ThumbUrl, 440);
-                BackArt.Source = Ui.Bitmap(t.ThumbUrl, 720);
+                Backdrop.Apply(BackArt, t.ThumbUrl, 720);
                 RateStatus.Visibility = Visibility.Collapsed;
                 UpdateAbout(t);
             }
@@ -137,6 +137,7 @@ namespace MetroTunes
             var white = (Brush)Application.Current.Resources["WhiteBrush"];
             ShuffleToggle.Foreground = p.Shuffle ? accent : white;
             RepeatToggle.Foreground = p.Repeat ? accent : white;
+            BlurToggle.Foreground = Backdrop.Blur ? accent : white;
 
             UpdateQueue();
             UpdatePosition();
@@ -187,6 +188,14 @@ namespace MetroTunes
         private void Next_Click(object sender, RoutedEventArgs e) => Player.Instance.Next();
         private void Shuffle_Click(object sender, RoutedEventArgs e) => Player.Instance.Shuffle = !Player.Instance.Shuffle;
         private void Repeat_Click(object sender, RoutedEventArgs e) => Player.Instance.Repeat = !Player.Instance.Repeat;
+
+        private void Blur_Click(object sender, RoutedEventArgs e)
+        {
+            Backdrop.Blur = !Backdrop.Blur;
+            var t = Player.Instance.Current;
+            Backdrop.Apply(BackArt, t?.ThumbUrl, 720);
+            BlurToggle.Foreground = (Brush)Application.Current.Resources[Backdrop.Blur ? "MixAccentBrush" : "WhiteBrush"];
+        }
 
         // ---------------------------------------------------------------- queue
 

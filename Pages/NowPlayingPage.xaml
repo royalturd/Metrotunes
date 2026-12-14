@@ -88,6 +88,9 @@
                                 Click="Shuffle_Click" />
                         <Button x:Name="RepeatToggle" Style="{StaticResource GlyphButton}" Content="&#xE8EE;"
                                 Click="Repeat_Click" />
+                        <!-- blur background (Picture glyph) -->
+                        <Button x:Name="BlurToggle" Style="{StaticResource GlyphButton}" Content="&#xE8B9;"
+                                Click="Blur_Click" />
                     </StackPanel>
                 </Grid>
             </PivotItem>
