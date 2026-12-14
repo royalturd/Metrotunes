@@ -9,3 +9,4 @@ tests/__pycache__/
 Assets/*.png
 Assets/mr/
 tests/fixtures/
+CONTRACTS.md
