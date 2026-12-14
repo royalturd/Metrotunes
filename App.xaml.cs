@@ -44,6 +44,7 @@ namespace MetroTunes
                 frame.NavigationFailed += (s, a) => Debug.WriteLine("Navigation failed: " + a.Exception);
                 Window.Current.Content = frame;
                 SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
+                Screensaver.Init(frame);
             }
             if (frame.Content == null)
                 frame.Navigate(typeof(MainPage), e.Arguments);
@@ -52,7 +53,8 @@ namespace MetroTunes
 
         private static void OnBackRequested(object sender, BackRequestedEventArgs e)
         {
-            if (Nav.Back()) e.Handled = true;
+            // Back closes the screensaver first; it never navigates from under it.
+            if (Screensaver.Dismiss() || Nav.Back()) e.Handled = true;
         }
 
         private static void OnUnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)

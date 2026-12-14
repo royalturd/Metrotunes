@@ -91,6 +91,9 @@
                         <!-- blur background (Picture glyph) -->
                         <Button x:Name="BlurToggle" Style="{StaticResource GlyphButton}" Content="&#xE8B9;"
                                 Click="Blur_Click" />
+                        <!-- Zune-style screensaver on/off (TV monitor glyph); hold to preview it now -->
+                        <Button x:Name="ScreensaverToggle" Style="{StaticResource GlyphButton}" Content="&#xE7F4;"
+                                Click="Screensaver_Click" Holding="Screensaver_Holding" />
                     </StackPanel>
                 </Grid>
             </PivotItem>

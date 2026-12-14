@@ -138,6 +138,7 @@ namespace MetroTunes
             ShuffleToggle.Foreground = p.Shuffle ? accent : white;
             RepeatToggle.Foreground = p.Repeat ? accent : white;
             BlurToggle.Foreground = Backdrop.Blur ? accent : white;
+            ScreensaverToggle.Foreground = Screensaver.Enabled ? accent : white;
 
             UpdateQueue();
             UpdatePosition();
@@ -195,6 +196,29 @@ namespace MetroTunes
             var t = Player.Instance.Current;
             Backdrop.Apply(BackArt, t?.ThumbUrl, 720);
             BlurToggle.Foreground = (Brush)Application.Current.Resources[Backdrop.Blur ? "MixAccentBrush" : "WhiteBrush"];
+        }
+
+        private bool _heldScreensaver; // a hold also ends in a Click; that one must not toggle
+
+        private void Screensaver_Click(object sender, RoutedEventArgs e)
+        {
+            if (_heldScreensaver) { _heldScreensaver = false; return; }
+            Screensaver.Enabled = !Screensaver.Enabled;
+            PaintScreensaver();
+        }
+
+        private void Screensaver_Holding(object sender, Windows.UI.Xaml.Input.HoldingRoutedEventArgs e)
+        {
+            if (e.HoldingState != Windows.UI.Input.HoldingState.Started) return;
+            _heldScreensaver = true;
+            if (!Screensaver.Enabled) { Screensaver.Enabled = true; PaintScreensaver(); }
+            Screensaver.Show();
+        }
+
+        private void PaintScreensaver()
+        {
+            ScreensaverToggle.Foreground =
+                (Brush)Application.Current.Resources[Screensaver.Enabled ? "MixAccentBrush" : "WhiteBrush"];
         }
 
         // ---------------------------------------------------------------- queue
