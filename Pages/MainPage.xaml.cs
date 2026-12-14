@@ -9,7 +9,6 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Data;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
@@ -21,50 +20,50 @@ namespace MetroTunes
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _active;
 
-        private List<Shelf> _shelves;
+        private List<Shelf> _home;
         private bool _mixesLoading;
 
-        private bool? _libraryFor;      // SignedIn value the library list was loaded for
+        private bool? _libraryFor;      // SignedIn value the library was loaded for
         private bool _libraryLoading;
+        private List<Track> _liked;
 
-        private SearchFilter _filter = SearchFilter.All;
         private string _query;
         private int _suggestVersion;
         private int _searchVersion;
 
         private string _shownId;
         private bool _playMeBusy;
+        private int _counterMode = -1;
 
         public MainPage()
         {
             InitializeComponent();
             _timer.Tick += (s, e) => UpdateTime();
-            BuildFilterBar();
-            Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
             _active = true;
+            // NavigationCacheMode=Required keeps this instance alive, so every subscription made
+            // here is undone in OnNavigatedFrom.
             Player.Instance.Changed += OnPlayerChanged;
+            Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
             _shownId = null;
             UpdatePlayer();
             LoadRecentTiles();
             RecentSearches.ItemsSource = Recent.Searches();
-            if (_shelves == null) StartMixes();
+            if (_home == null) StartMixes();
             if (Hub.SelectedIndex == MyMusicIndex || _libraryFor.HasValue) EnsureLibrary();
             UpdateTimer();
         }
-
-        // Fire-and-forget wrapper; LoadMixesAsync handles its own errors.
-        private void StartMixes() { var ignored = LoadMixesAsync(); }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             base.OnNavigatedFrom(e);
             _active = false;
             Player.Instance.Changed -= OnPlayerChanged;
+            Window.Current.VisibilityChanged -= OnWindowVisibilityChanged;
             UpdateTimer();
         }
 
@@ -79,14 +78,13 @@ namespace MetroTunes
 
         private void Hub_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (MiniBar == null) return;   // can fire while the page is still being built
-            UpdateMiniBarVisibility();
+            if (LibraryPivot == null) return;   // can fire while the page is still being built
             UpdateTimer();
-            if (Hub.SelectedIndex == MixesIndex && _shelves == null && !_mixesLoading) StartMixes();
+            if (Hub.SelectedIndex == MixesIndex && _home == null && !_mixesLoading) StartMixes();
             if (Hub.SelectedIndex == MyMusicIndex) EnsureLibrary();
         }
 
-        // ---------------------------------------------------------------- player
+        // ---------------------------------------------------------------- player / play hub
 
         private void OnPlayerChanged(object sender, EventArgs e)
         {
@@ -98,18 +96,14 @@ namespace MetroTunes
 
         private void UpdatePlayer()
         {
-            var p = Player.Instance;
-            var t = p.Current;
+            var t = Player.Instance.Current;
             bool has = t != null;
 
             if (has && t.VideoId != _shownId)
             {
                 _shownId = t.VideoId;
-                MiniArt.Source = Ui.Bitmap(t.ThumbUrl, 240);
                 NowArt.Source = Ui.Bitmap(t.ThumbUrl, 480);
-                BackArt.Source = Ui.Bitmap(t.ThumbUrl, 480);
-                MiniTitle.Text = t.Title ?? "";
-                MiniArtist.Text = t.Artist ?? "";
+                BackArt.Source = Ui.Bitmap(t.ThumbUrl, 720);
                 NowName.Text = t.Title ?? "";
                 NowName.Visibility = Ui.Show(Ui.Img(t.ThumbUrl) == null);
                 LoadRecentTiles();
@@ -117,27 +111,44 @@ namespace MetroTunes
 
             PlayMeBig.Visibility = Ui.Show(!has);
             NowShade.Visibility = Ui.Show(has);
-            NowTime.Visibility = Ui.Show(has);
+            NowCounter.Visibility = Ui.Show(has);
             if (!has) NowName.Visibility = Visibility.Collapsed;
             PlayMeSmall.Visibility = Ui.Show(has);
             SearchTile.Visibility = Ui.Show(!has);
-            QueueLink.Visibility = Ui.Show(has);
+            RecentlyPlayedLink.Visibility = Ui.Show(has);
+            NowPlayingBarButton.IsEnabled = has;
 
-            MiniPlay.Content = p.IsPlaying ? "" : "";
-            UpdateMiniBarVisibility();
             UpdateTime();
             UpdateTimer();
         }
 
-        private void UpdateMiniBarVisibility()
-        {
-            MiniBar.Visibility = Ui.Show(Player.Instance.Current != null && Hub.SelectedIndex != PlayIndex);
-        }
-
+        /// <summary>
+        /// Tile counter: minutes (or h:mm) and seconds in two blocks, sized by length like the
+        /// WP8 mini player (124 / 94 / 68 px, x0.75).
+        /// </summary>
         private void UpdateTime()
         {
             if (Player.Instance.Current == null) return;
-            NowTime.Text = Ui.Time(Player.Instance.Position);
+            var pos = Player.Instance.Position;
+            if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
+            int mode = pos.TotalHours >= 1 ? 2 : (pos.TotalMinutes >= 10 ? 1 : 0);
+            NowMins.Text = pos.TotalHours >= 1
+                ? (int)pos.TotalHours + ":" + pos.Minutes.ToString("00") + ":"
+                : (int)pos.TotalMinutes + ":";
+            NowSecs.Text = pos.Seconds.ToString("00");
+            if (mode == _counterMode) return;
+            _counterMode = mode;
+            double size, secs, left, bottom;
+            switch (mode)
+            {
+                case 0: size = 93; secs = 130.5; left = -75; bottom = -25.5; break;
+                case 1: size = 70.5; secs = 99; left = -45; bottom = -19.5; break;
+                default: size = 51; secs = 72; left = -15; bottom = -13.5; break;
+            }
+            NowMins.FontSize = size;
+            NowSecs.FontSize = size;
+            NowSecsColumn.Width = new GridLength(secs);
+            NowCounter.Margin = new Thickness(left, 0, 0, bottom);
         }
 
         private void NowTile_Click(object sender, RoutedEventArgs e)
@@ -146,10 +157,12 @@ namespace MetroTunes
             else PlayMe_Click(sender, e);
         }
 
-        private void MiniBar_Tapped(object sender, TappedRoutedEventArgs e) => Frame.Navigate(typeof(NowPlayingPage));
-        private void QueueLink_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(NowPlayingPage), "queue");
-        private void MiniPlay_Click(object sender, RoutedEventArgs e) => Player.Instance.Toggle();
-        private void MiniNext_Click(object sender, RoutedEventArgs e) => Player.Instance.Next();
+        private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
+        {
+            if (Player.Instance.Current != null) Frame.Navigate(typeof(NowPlayingPage));
+        }
+
+        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(NowPlayingPage), "queue");
 
         /// <summary>"play me": a radio from a liked song, else a recent track, else the first home song.</summary>
         private async void PlayMe_Click(object sender, RoutedEventArgs e)
@@ -159,13 +172,11 @@ namespace MetroTunes
             try
             {
                 Track seed = null;
-                bool signedIn = false;
-                try { signedIn = Google.SignedIn; } catch (Exception ex) { Debug.WriteLine(ex.Message); }
-                if (signedIn)
+                if (SignedIn())
                 {
                     try
                     {
-                        var liked = await Google.LikedSongsAsync(50);
+                        var liked = _liked ?? await Google.LikedSongsAsync(50);
                         if (liked != null && liked.Count > 0) seed = liked[new Random().Next(liked.Count)];
                     }
                     catch (Exception ex) { Debug.WriteLine("play me (liked): " + ex.Message); }
@@ -177,7 +188,7 @@ namespace MetroTunes
                 }
                 if (seed == null)
                 {
-                    if (_shelves == null) await LoadMixesAsync();
+                    if (_home == null) await LoadMixesAsync();
                     seed = FirstHomeSong();
                 }
                 if (seed != null) Player.Instance.PlayRadio(seed);
@@ -188,8 +199,8 @@ namespace MetroTunes
 
         private Track FirstHomeSong()
         {
-            if (_shelves == null) return null;
-            foreach (var s in _shelves)
+            if (_home == null) return null;
+            foreach (var s in _home)
                 foreach (var it in s.Items)
                     if (it.Kind == ItemKind.Song) return Ui.ToTrack(it);
             return null;
@@ -198,17 +209,19 @@ namespace MetroTunes
         private void LoadRecentTiles()
         {
             var r = Recent.Tracks();
-            SetRecent(Recent0, Recent0Art, r.Count > 0 ? r[0] : null);
-            SetRecent(Recent1, Recent1Art, r.Count > 1 ? r[1] : null);
-            SetRecent(Recent2, Recent2Art, r.Count > 2 ? r[2] : null);
+            SetRecent(Recent0, Recent0Art, Recent0Band, Recent0Name, r.Count > 0 ? r[0] : null);
+            SetRecent(Recent1, Recent1Art, Recent1Band, Recent1Name, r.Count > 1 ? r[1] : null);
+            SetRecent(Recent2, Recent2Art, Recent2Band, Recent2Name, r.Count > 2 ? r[2] : null);
         }
 
-        private static void SetRecent(Button b, Image art, Track t)
+        private static void SetRecent(Button b, Image art, FrameworkElement band, TextBlock name, Track t)
         {
             var old = b.Tag as Track;
             if (old != null && t != null && old.VideoId == t.VideoId) return;
             b.Tag = t;
             art.Source = t == null ? null : Ui.Bitmap(t.ThumbUrl, 150);
+            name.Text = t == null ? "" : Ui.Lower(t.Title);
+            band.Visibility = Ui.Show(t != null);
         }
 
         private void Recent_Click(object sender, RoutedEventArgs e)
@@ -223,6 +236,8 @@ namespace MetroTunes
 
         // ---------------------------------------------------------------- mixes
 
+        private void StartMixes() { var ignored = LoadMixesAsync(); }
+
         private async Task LoadMixesAsync()
         {
             if (_mixesLoading) return;
@@ -231,26 +246,20 @@ namespace MetroTunes
             MixesProgress.Visibility = Visibility.Visible;
             try
             {
-                var shelves = new List<Shelf>();
-                var home = await Music.HomeAsync();
-                if (home != null) shelves.AddRange(home);
-                try
-                {
-                    var charts = await Music.ChartsAsync();
-                    if (charts != null) shelves.AddRange(charts);
-                }
-                catch (Exception ex) { Debug.WriteLine("charts: " + ex.Message); }
-                shelves.RemoveAll(s => s == null || s.Items == null || s.Items.Count == 0);
+                var home = await Music.HomeAsync() ?? new List<Shelf>();
+                home.RemoveAll(s => s == null || s.Items == null || s.Items.Count == 0);
+                _home = home;
+                FeaturedGrid.ItemsSource = Grouped(home);
 
-                _shelves = shelves;
-                var cvs = new CollectionViewSource
-                {
-                    IsSourceGrouped = true,
-                    ItemsPath = new PropertyPath("Items"),
-                    Source = shelves,
-                };
-                MixesGrid.ItemsSource = cvs.View;
-                if (shelves.Count == 0) ShowError(MixesError, MixesErrorText, "no mixes right now.");
+                List<Shelf> charts = null;
+                try { charts = await Music.ChartsAsync(); }
+                catch (Exception ex) { Debug.WriteLine("charts: " + ex.Message); }
+                charts = charts ?? new List<Shelf>();
+                charts.RemoveAll(s => s == null || s.Items == null || s.Items.Count == 0);
+                ChartsGrid.ItemsSource = Grouped(charts);
+                ChartsEmpty.Visibility = Ui.Show(charts.Count == 0);
+
+                if (home.Count == 0 && charts.Count == 0) ShowError(MixesError, MixesErrorText, "no mixes right now.");
             }
             catch (Exception ex)
             {
@@ -264,23 +273,40 @@ namespace MetroTunes
             }
         }
 
+        private static object Grouped(List<Shelf> shelves)
+        {
+            var cvs = new CollectionViewSource
+            {
+                IsSourceGrouped = true,
+                ItemsPath = new PropertyPath("Items"),
+                Source = shelves,
+            };
+            return cvs.View;
+        }
+
         private void MixesRetry_Click(object sender, RoutedEventArgs e) => StartMixes();
 
         private void Item_Click(object sender, ItemClickEventArgs e) => Ui.Open(Frame, e.ClickedItem as Item);
 
         // ---------------------------------------------------------------- my music
 
+        private static bool SignedIn()
+        {
+            try { return Google.SignedIn; }
+            catch (Exception ex) { Debug.WriteLine(ex.Message); return false; }
+        }
+
         private void EnsureLibrary()
         {
-            bool signedIn = false;
-            try { signedIn = Google.SignedIn; } catch (Exception ex) { Debug.WriteLine(ex.Message); }
+            bool signedIn = SignedIn();
             if (_libraryFor == signedIn || _libraryLoading) return;
             if (!signedIn)
             {
                 _libraryFor = false;
+                _liked = null;
                 SignedOutPanel.Visibility = Visibility.Visible;
-                LibraryList.Visibility = Visibility.Collapsed;
-                LibraryList.ItemsSource = null;
+                LibraryPivot.Visibility = Visibility.Collapsed;
+                LibArtists.ItemsSource = LibAlbums.ItemsSource = LibSongs.ItemsSource = LibPlaylists.ItemsSource = null;
                 LibraryError.Visibility = Visibility.Collapsed;
                 return;
             }
@@ -292,11 +318,38 @@ namespace MetroTunes
             _libraryLoading = true;
             SignedOutPanel.Visibility = Visibility.Collapsed;
             LibraryError.Visibility = Visibility.Collapsed;
-            LibraryList.Visibility = Visibility.Visible;
+            LibraryPivot.Visibility = Visibility.Visible;
             LibraryProgress.Visibility = Visibility.Visible;
             try
             {
-                LibraryList.ItemsSource = await Google.MyPlaylistsAsync();
+                var likedTask = Google.LikedSongsAsync();
+                var listsTask = Google.MyPlaylistsAsync();
+                var liked = await likedTask ?? new List<Track>();
+                var lists = await listsTask ?? new List<Item>();
+                _liked = liked;
+
+                // Distinct artists and albums derived from the liked songs.
+                var artists = new List<Item>();
+                var albums = new List<Item>();
+                var seenArtists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var seenAlbums = new HashSet<string>();
+                foreach (var t in liked)
+                {
+                    if (!string.IsNullOrWhiteSpace(t.Artist) && seenArtists.Add(t.ArtistId ?? t.Artist))
+                        artists.Add(new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist, Track = t });
+                    if (!string.IsNullOrEmpty(t.AlbumId) && seenAlbums.Add(t.AlbumId))
+                        albums.Add(new Item
+                        {
+                            Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album ?? "", Subtitle = t.Artist, ThumbUrl = t.ThumbUrl,
+                        });
+                }
+                artists.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
+                albums.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
+
+                LibArtists.ItemsSource = artists;
+                LibAlbums.ItemsSource = albums;
+                LibSongs.ItemsSource = liked;
+                LibPlaylists.ItemsSource = lists;
                 _libraryFor = true;
             }
             catch (Exception ex)
@@ -304,7 +357,6 @@ namespace MetroTunes
                 Debug.WriteLine("library: " + ex);
                 _libraryFor = null;
                 ShowError(LibraryError, LibraryErrorText, Ui.Message(ex));
-                LibraryList.Visibility = Visibility.Collapsed;
             }
             finally
             {
@@ -319,6 +371,27 @@ namespace MetroTunes
             EnsureLibrary();
         }
 
+        private void LibArtist_Click(object sender, ItemClickEventArgs e)
+        {
+            var it = e.ClickedItem as Item;
+            if (it == null) return;
+            if (!string.IsNullOrEmpty(it.Id)) Frame.Navigate(typeof(ArtistPage), it);
+            else if (it.Track != null) Player.Instance.PlayRadio(it.Track);   // no artist id: play their song's radio
+        }
+
+        private void LibSong_Click(object sender, ItemClickEventArgs e)
+        {
+            if (_liked == null) return;
+            int i = _liked.IndexOf(e.ClickedItem as Track);
+            if (i >= 0) Player.Instance.Play(_liked, i);
+        }
+
+        private void LibPlaylist_Click(object sender, ItemClickEventArgs e)
+        {
+            var it = e.ClickedItem as Item;
+            if (it != null) Frame.Navigate(typeof(CollectionPage), new CollectionArgs { Item = it, FromLibrary = true });
+        }
+
         private void SignIn_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SignInPage));
 
         private void Liked_Click(object sender, RoutedEventArgs e)
@@ -330,54 +403,7 @@ namespace MetroTunes
             });
         }
 
-        private void Library_ItemClick(object sender, ItemClickEventArgs e)
-        {
-            var it = e.ClickedItem as Item;
-            if (it == null) return;
-            Frame.Navigate(typeof(CollectionPage), new CollectionArgs { Item = it, FromLibrary = true });
-        }
-
         // ---------------------------------------------------------------- search
-
-        private static readonly string[] FilterNames = { "all", "songs", "albums", "artists", "playlists" };
-        private static readonly SearchFilter[] Filters =
-            { SearchFilter.All, SearchFilter.Songs, SearchFilter.Albums, SearchFilter.Artists, SearchFilter.Playlists };
-
-        private void BuildFilterBar()
-        {
-            for (int i = 0; i < FilterNames.Length; i++)
-            {
-                var b = new Button
-                {
-                    Style = (Style)Application.Current.Resources["LinkButton"],
-                    Content = new TextBlock { Text = FilterNames[i], FontSize = 17 },
-                    Margin = new Thickness(0, 0, 14, 0),
-                    Tag = Filters[i],
-                };
-                b.Click += Filter_Click;
-                FilterBar.Children.Add(b);
-            }
-            PaintFilterBar();
-        }
-
-        private void PaintFilterBar()
-        {
-            var white = (Brush)Application.Current.Resources["WhiteBrush"];
-            var subtle = (Brush)Application.Current.Resources["SubtleBrush"];
-            foreach (var c in FilterBar.Children)
-            {
-                var b = c as Button;
-                var tb = b == null ? null : b.Content as TextBlock;
-                if (tb != null) tb.Foreground = (SearchFilter)b.Tag == _filter ? white : subtle;
-            }
-        }
-
-        private void Filter_Click(object sender, RoutedEventArgs e)
-        {
-            _filter = (SearchFilter)((FrameworkElement)sender).Tag;
-            PaintFilterBar();
-            if (!string.IsNullOrWhiteSpace(_query)) RunSearch(_query);
-        }
 
         private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
         {
@@ -388,8 +414,10 @@ namespace MetroTunes
             {
                 sender.ItemsSource = null;
                 _query = null;
-                ResultsList.Visibility = Visibility.Collapsed;
+                ++_searchVersion;
+                ResultsPivot.Visibility = Visibility.Collapsed;
                 SearchError.Visibility = Visibility.Collapsed;
+                SearchProgress.Visibility = Visibility.Collapsed;
                 RecentSearches.ItemsSource = Recent.Searches();
                 RecentSearches.Visibility = Visibility.Visible;
                 return;
@@ -405,8 +433,7 @@ namespace MetroTunes
 
         private void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
         {
-            var q = args.ChosenSuggestion as string ?? args.QueryText;
-            RunSearch(q);
+            RunSearch(args.ChosenSuggestion as string ?? args.QueryText);
         }
 
         private void RecentSearches_Tapped(object sender, TappedRoutedEventArgs e)
@@ -423,6 +450,7 @@ namespace MetroTunes
             if (!string.IsNullOrWhiteSpace(_query)) RunSearch(_query);
         }
 
+        /// <summary>"music" = songs, albums and artists; "mixes" = playlists.</summary>
         private async void RunSearch(string q)
         {
             if (string.IsNullOrWhiteSpace(q)) return;
@@ -432,18 +460,30 @@ namespace MetroTunes
             Recent.AddSearch(q);
             RecentSearches.Visibility = Visibility.Collapsed;
             SearchError.Visibility = Visibility.Collapsed;
-            ResultsList.Visibility = Visibility.Collapsed;
+            ResultsPivot.Visibility = Visibility.Collapsed;
             SearchProgress.Visibility = Visibility.Visible;
             Hub.Focus(FocusState.Programmatic);   // drops the keyboard
             try
             {
-                var results = await Music.SearchAsync(q, _filter);
+                var allTask = Music.SearchAsync(q, SearchFilter.All);
+                var listsTask = Music.SearchAsync(q, SearchFilter.Playlists);
+                var all = await allTask ?? new List<Item>();
+                List<Item> lists;
+                try { lists = await listsTask ?? new List<Item>(); }
+                catch (Exception ex) { Debug.WriteLine("search playlists: " + ex.Message); lists = new List<Item>(); }
                 if (v != _searchVersion) return;
-                ResultsList.ItemsSource = results;
-                if (results == null || results.Count == 0)
-                    ShowError(SearchError, SearchErrorText, "nothing found for \"" + q + "\".");
-                else
-                    ResultsList.Visibility = Visibility.Visible;
+
+                var music = all.FindAll(i => i.Kind != ItemKind.Playlist);
+                if (lists.Count == 0) lists = all.FindAll(i => i.Kind == ItemKind.Playlist);
+
+                MusicResults.ItemsSource = music;
+                MixResults.ItemsSource = lists;
+                MusicEmpty.Text = "nothing found for \"" + q + "\".";
+                MixEmpty.Text = "no mixes found for \"" + q + "\".";
+                MusicEmpty.Visibility = Ui.Show(music.Count == 0);
+                MixEmpty.Visibility = Ui.Show(lists.Count == 0);
+                ResultsPivot.SelectedIndex = 0;
+                ResultsPivot.Visibility = Visibility.Visible;
             }
             catch (Exception ex)
             {

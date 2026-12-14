@@ -45,6 +45,7 @@ namespace MetroTunes
             if (item == null) return;
 
             TitleBar.Text = Ui.Upper(item.Title);
+            NowPlayingBarButton.IsEnabled = Player.Instance.Current != null;
             TracksItem.Header = item.Kind == ItemKind.Album ? "album" : (item.Id == LikedId && _args.FromLibrary ? "liked" : "playlist");
             NameText.Text = item.Title ?? "";
             SubText.Text = item.Subtitle ?? "";
@@ -91,6 +92,15 @@ namespace MetroTunes
                 }
 
                 TrackList.ItemsSource = _collection.Tracks;
+
+                // Contributing artists: distinct artists of the tracks that have an artist page.
+                var artists = new List<Item>();
+                var seen = new HashSet<string>();
+                foreach (var t in _collection.Tracks)
+                    if (!string.IsNullOrEmpty(t.ArtistId) && seen.Add(t.ArtistId))
+                        artists.Add(new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
+                ArtistGrid.ItemsSource = artists;
+                ArtistsEmpty.Visibility = Ui.Show(artists.Count == 0);
                 HeaderPanel.Visibility = Visibility.Visible;
                 bool any = _collection.Tracks.Count > 0;
                 PlayAllButton.IsEnabled = any;
@@ -113,6 +123,13 @@ namespace MetroTunes
             {
                 Progress.Visibility = Visibility.Collapsed;
             }
+        }
+
+        private void Artist_Click(object sender, ItemClickEventArgs e) => Ui.Open(Frame, e.ClickedItem as Item);
+
+        private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
+        {
+            if (Player.Instance.Current != null) Frame.Navigate(typeof(NowPlayingPage));
         }
 
         private void Retry_Click(object sender, RoutedEventArgs e)

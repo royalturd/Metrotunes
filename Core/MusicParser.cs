@@ -78,7 +78,7 @@ namespace MetroTunes.Core
         public static string NormalizeThumb(string url)
         {
             if (string.IsNullOrEmpty(url)) return null;
-            if (url.StartsWith("//")) url = "https:" + url;
+            if (url.StartsWith("//", StringComparison.Ordinal)) url = "https:" + url;
             if (url.IndexOf("googleusercontent.com", StringComparison.OrdinalIgnoreCase) < 0 &&
                 url.IndexOf("ggpht.com", StringComparison.OrdinalIgnoreCase) < 0) return url;
             if (url.IndexOf('?') >= 0) return url;
@@ -180,8 +180,7 @@ namespace MetroTunes.Core
                     {
                         if (t.Album == null) { t.Album = s; t.AlbumId = id; }
                     }
-                    else if (pt == "MUSIC_PAGE_TYPE_ARTIST" || pt == "MUSIC_PAGE_TYPE_USER_CHANNEL" ||
-                             pt == "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" || StartsWith(id, "UC"))
+                    else if (StartsWith(id, "UC"))   // artist or user channel
                     {
                         if (s.Length > 0) artists.Add(s);
                         if (t.ArtistId == null) t.ArtistId = id;
@@ -196,6 +195,13 @@ namespace MetroTunes.Core
                 if (i == 0 && runs.Count > 1 && IsTypeWord(s)) continue;         // "Song * ..."
                 if (allowPlainArtist) artists.Add(s);
             }
+        }
+
+        /// <summary>First argument that is neither null nor empty, else null.</summary>
+        private static string FirstNonEmpty(params string[] xs)
+        {
+            foreach (var x in xs) if (!string.IsNullOrEmpty(x)) return x;
+            return null;
         }
 
         private static string Join(List<string> xs) => xs.Count == 0 ? null : string.Join(", ", xs);
@@ -339,9 +345,10 @@ namespace MetroTunes.Core
             if (c == null) return null;
             var shelf = new Shelf
             {
-                Title = c.Runs("header", "musicCarouselShelfBasicHeaderRenderer", "title")
-                        ?? c.Runs("header", "musicImmersiveCarouselShelfBasicHeaderRenderer", "title")
-                        ?? c.Runs("header", "musicCarouselShelfBasicHeaderRenderer", "strapline")
+                Title = FirstNonEmpty(
+                    c.Runs("header", "musicCarouselShelfBasicHeaderRenderer", "title"),
+                    c.Runs("header", "musicImmersiveCarouselShelfBasicHeaderRenderer", "title"),
+                    c.Runs("header", "musicCarouselShelfBasicHeaderRenderer", "strapline"))
             };
             foreach (var o in Objects(c.Arr("contents")))
             {
@@ -536,18 +543,18 @@ namespace MetroTunes.Core
 
                 // Owner: album artist (strapline), playlist author (facepile), or links in the subtitle.
                 ReadMeta(header.Arr("straplineTextOne", "runs"), headerTrack, headerArtists, true);
-                string owner = Join(headerArtists) ?? header.Str("facepile", "avatarStackViewModel", "text", "content");
+                string owner = FirstNonEmpty(Join(headerArtists), header.Str("facepile", "avatarStackViewModel", "text", "content"));
                 if (headerArtists.Count == 0)
                     ReadMeta(header.Arr("subtitle", "runs"), headerTrack, headerArtists, false);
 
                 var subRuns = header.Arr("subtitle", "runs");
                 var sub = header.Runs("subtitle");
-                if (owner != null && sub != null && subRuns.Count > 0 && sub.IndexOf(owner, StringComparison.Ordinal) < 0)
+                if (!string.IsNullOrEmpty(owner) && !string.IsNullOrEmpty(sub) && subRuns.Count > 0 && sub.IndexOf(owner, StringComparison.Ordinal) < 0)
                 {
                     var rest = sub.Substring(Math.Min(sub.Length, (subRuns[0].Str("text") ?? "").Length));
                     sub = (subRuns[0].Str("text") ?? "") + " \u2022 " + owner + rest;
                 }
-                col.Subtitle = sub ?? owner;
+                col.Subtitle = FirstNonEmpty(sub, owner);
             }
 
             // Track shelf: new layout keeps it in secondaryContents; old one in tab 0.
@@ -648,7 +655,7 @@ namespace MetroTunes.Core
             if (string.IsNullOrEmpty(t.Title)) return null;
             var artists = new List<string>();
             ReadMeta(r.Arr("longBylineText", "runs"), t, artists, true);
-            t.Artist = Join(artists) ?? r.Runs("shortBylineText");
+            t.Artist = FirstNonEmpty(Join(artists), r.Runs("shortBylineText"));
             int d = ParseDuration(r.Runs("lengthText"));
             if (d > 0) t.Duration = d;
             t.ThumbUrl = BestThumb(r.Arr("thumbnail", "thumbnails"));

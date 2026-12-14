@@ -53,13 +53,33 @@ namespace MetroTunes.Core
         {
             get
             {
-                if (_region != null) return _region;
+                lock (Gate)
+                {
+                    if (_region != null) return _region;
+                }
                 string gl = null;
                 try { gl = Windows.System.UserProfile.GlobalizationPreferences.HomeGeographicRegion; }
                 catch (Exception) { }
-                if (gl == null || gl.Length != 2 || !char.IsLetter(gl[0]) || !char.IsLetter(gl[1])) gl = "US";
-                _region = gl.ToUpperInvariant();
-                return _region;
+                if (gl == null || gl.Length != 2 || !IsAsciiLetter(gl[0]) || !IsAsciiLetter(gl[1])) gl = "US";
+                gl = gl.ToUpperInvariant();
+                if (gl == "ZZ") gl = "US";   // Windows "unknown region"
+                lock (Gate)
+                {
+                    if (_region == null) _region = gl;
+                    return _region;
+                }
+            }
+        }
+
+        private static bool IsAsciiLetter(char c) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+
+        /// <summary>Stores visitorData only if none is set yet (check-and-set under the lock).</summary>
+        internal static void TrySetVisitorData(string v)
+        {
+            if (string.IsNullOrEmpty(v)) return;
+            lock (Gate)
+            {
+                if (string.IsNullOrEmpty(_visitorData)) _visitorData = v;
             }
         }
 
@@ -248,8 +268,7 @@ namespace MetroTunes.Core
             if (err != null)
                 throw new Exception("YouTube Music: " + (err.Str("message") ?? err.Str("status") ?? err.Str("code") ?? "error"));
 
-            var newVisitor = reply.Str("responseContext", "visitorData");
-            if (!string.IsNullOrEmpty(newVisitor) && string.IsNullOrEmpty(VisitorData)) VisitorData = newVisitor;
+            TrySetVisitorData(reply.Str("responseContext", "visitorData"));
 
             if (cache)
             {

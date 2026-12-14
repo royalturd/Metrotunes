@@ -88,7 +88,16 @@ namespace MetroTunes.Core
         private static void SaveRefreshToken(string token)
         {
             ClearVault();
-            new PasswordVault().Add(new PasswordCredential(VaultResource, VaultUser, token));
+            try
+            {
+                new PasswordVault().Add(new PasswordCredential(VaultResource, VaultUser, token));
+            }
+            catch (Exception)
+            {
+                // A leftover entry that ClearVault could not remove makes Add fail: retry once.
+                ClearVault();
+                new PasswordVault().Add(new PasswordCredential(VaultResource, VaultUser, token));
+            }
         }
 
         private static void ClearVault()
@@ -143,13 +152,13 @@ namespace MetroTunes.Core
             {
                 await Task.Delay(TimeSpan.FromSeconds(interval), ct);
                 if (DateTimeOffset.UtcNow > deadline) throw new Exception("The code expired. Try again.");
+                ct.ThrowIfCancellationRequested();
 
                 var j = await Http.SendAsync(HttpMethod.Post, TokenUrl, Http.Form(
                     "client_id", ClientId,
                     "client_secret", ClientSecret,
                     "device_code", dc.DeviceCodeValue,
-                    "grant_type", "urn:ietf:params:oauth:grant-type:device_code"));
-                ct.ThrowIfCancellationRequested();
+                    "grant_type", "urn:ietf:params:oauth:grant-type:device_code"), null, ct);
 
                 switch (OAuthError(j))
                 {
@@ -176,8 +185,11 @@ namespace MetroTunes.Core
         {
             var access = j.Str("access_token");
             var refresh = j.Str("refresh_token");
-            if (string.IsNullOrEmpty(access) || string.IsNullOrEmpty(refresh))
-                throw new Exception("Sign-in failed.");
+            if (string.IsNullOrEmpty(access)) throw new Exception("Sign-in failed.");
+            if (string.IsNullOrEmpty(refresh))
+                // Google omits it when an older grant for this client is still active.
+                throw new Exception("Google did not allow offline access. Remove this app at " +
+                                    "myaccount.google.com/permissions, then sign in again.");
             await _lock.WaitAsync();
             try
             {
@@ -196,8 +208,9 @@ namespace MetroTunes.Core
             {
                 try
                 {
-                    await Http.SendAsync(HttpMethod.Post,
-                        RevokeUrl + "?token=" + Uri.EscapeDataString(refresh), Http.Form());
+                    // Token goes in the POST body, never the URL.
+                    using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+                        await Http.SendAsync(HttpMethod.Post, RevokeUrl, Http.Form("token", refresh), null, cts.Token);
                 }
                 catch (Exception) { }
             }
@@ -219,11 +232,23 @@ namespace MetroTunes.Core
                 if (string.IsNullOrEmpty(refresh)) throw new Exception("Not signed in.");
                 if (!IsConfigured) throw new Exception("Enter the client ID and secret first.");
 
-                var j = await Http.SendAsync(HttpMethod.Post, TokenUrl, Http.Form(
-                    "client_id", ClientId,
-                    "client_secret", ClientSecret,
-                    "refresh_token", refresh,
-                    "grant_type", "refresh_token"));
+                JsonObject j;
+                // Bounded, because _lock is held: a hung request must not block every API call.
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
+                {
+                    try
+                    {
+                        j = await Http.SendAsync(HttpMethod.Post, TokenUrl, Http.Form(
+                            "client_id", ClientId,
+                            "client_secret", ClientSecret,
+                            "refresh_token", refresh,
+                            "grant_type", "refresh_token"), null, cts.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw new Exception("Google sign-in timed out. Check your connection.");
+                    }
+                }
 
                 var err = OAuthError(j);
                 if (err == "invalid_grant")
@@ -236,11 +261,12 @@ namespace MetroTunes.Core
 
                 var access = j.Str("access_token");
                 if (string.IsNullOrEmpty(access)) throw new Exception("Could not refresh sign-in.");
-                _accessToken = access;
-                _accessExpiry = DateTimeOffset.UtcNow.AddSeconds(Num(j, "expires_in", 3600));
-                // Google may rotate the refresh token; keep the new one if present.
+                // Google may rotate the refresh token; store it before committing the new
+                // access token, so a vault failure leaves the old state intact.
                 var newRefresh = j.Str("refresh_token");
                 if (!string.IsNullOrEmpty(newRefresh) && newRefresh != refresh) SaveRefreshToken(newRefresh);
+                _accessToken = access;
+                _accessExpiry = DateTimeOffset.UtcNow.AddSeconds(Num(j, "expires_in", 3600));
                 return _accessToken;
             }
             finally { _lock.Release(); }
@@ -357,29 +383,55 @@ namespace MetroTunes.Core
                 throw new ArgumentException("Rating must be like, dislike or none.", nameof(rating));
             await ApiAsync(HttpMethod.Post, Api + "videos/rate?id=" + Uri.EscapeDataString(videoId)
                                            + "&rating=" + Uri.EscapeDataString(rating),
-                new HttpStringContent(""));
+                () => new HttpStringContent(""));
         }
 
         // ---------------------------------------------------------------- helpers
 
-        private static async Task<JsonObject> ApiAsync(HttpMethod method, string url, IHttpContent body = null)
+        /// <summary>
+        /// Data API call with a bearer token. On HTTP 401 the cached access token is dropped
+        /// and the call is retried once with a fresh one. bodyFactory makes a new body per
+        /// attempt (HTTP content can't be sent twice).
+        /// </summary>
+        private static async Task<JsonObject> ApiAsync(HttpMethod method, string url, Func<IHttpContent> bodyFactory = null)
         {
-            var token = await AccessTokenAsync();
-            var headers = new Dictionary<string, string> { { "Authorization", "Bearer " + token } };
-            var j = await Http.SendAsync(method, url, body, headers);
-            var err = j.At("error");
-            if (err != null)
+            for (int attempt = 0; ; attempt++)
             {
+                var token = await AccessTokenAsync();
+                var headers = new Dictionary<string, string> { { "Authorization", "Bearer " + token } };
+                int status;
+                JsonObject j;
+                try
+                {
+                    var r = await Http.SendWithStatusAsync(method, url, bodyFactory?.Invoke(), headers);
+                    status = r.Item1;
+                    j = r.Item2;
+                }
+                catch (HttpStatusException e) when (e.StatusCode == 401 && attempt == 0)
+                {
+                    await DropAccessTokenAsync(token);
+                    continue;
+                }
+                var err = j.At("error");
+                if (err == null) return j;
+                if (status == 401 && attempt == 0)
+                {
+                    // Token rejected (e.g. revoked elsewhere): refresh and retry once.
+                    await DropAccessTokenAsync(token);
+                    continue;
+                }
                 // Data API errors are {"error": {"code": 403, "message": "..."}}.
                 var msg = err.ValueType == JsonValueType.Object ? err.Str("message") : j.Str("error_description");
-                if (err.ValueType == JsonValueType.Object && Num(err.GetObject(), "code", 0) == 401)
-                {
-                    // Token rejected (e.g. revoked elsewhere); force a refresh next time.
-                    _accessToken = null;
-                }
                 throw new Exception(string.IsNullOrEmpty(msg) ? "YouTube request failed." : msg);
             }
-            return j;
+        }
+
+        /// <summary>Forgets the access token, unless another call already replaced it.</summary>
+        private static async Task DropAccessTokenAsync(string rejected)
+        {
+            await _lock.WaitAsync();
+            try { if (_accessToken == rejected) _accessToken = null; }
+            finally { _lock.Release(); }
         }
 
         /// <summary>OAuth endpoints return {"error": "code", "error_description": "..."}.</summary>

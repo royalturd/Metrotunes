@@ -39,6 +39,14 @@ namespace MetroTunes.Core
         public static async Task<JsonObject> SendAsync(HttpMethod method, string url, IHttpContent body = null,
             IDictionary<string, string> headers = null, CancellationToken ct = default(CancellationToken))
         {
+            return (await SendWithStatusAsync(method, url, body, headers, ct)).Item2;
+        }
+
+        /// <summary>Like SendAsync, but also returns the HTTP status code (e.g. to detect 401).</summary>
+        public static async Task<Tuple<int, JsonObject>> SendWithStatusAsync(HttpMethod method, string url,
+            IHttpContent body = null, IDictionary<string, string> headers = null,
+            CancellationToken ct = default(CancellationToken))
+        {
             using (var req = new HttpRequestMessage(method, new Uri(url)) { Content = body })
             {
                 req.Headers.Accept.TryParseAdd("application/json");
@@ -47,14 +55,24 @@ namespace MetroTunes.Core
                 using (var res = await Client.SendRequestAsync(req).AsTask(ct))
                 {
                     var text = await res.Content.ReadAsStringAsync();
+                    int status = (int)res.StatusCode;
                     if (!JsonObject.TryParse(string.IsNullOrWhiteSpace(text) ? "{}" : text, out var json))
-                        throw new Exception($"HTTP {(int)res.StatusCode} from {new Uri(url).Host}");
+                        throw new HttpStatusException(status, res.IsSuccessStatusCode
+                            ? $"Unexpected reply from {new Uri(url).Host}"
+                            : $"HTTP {status} from {new Uri(url).Host}");
                     if (!res.IsSuccessStatusCode && !json.ContainsKey("error"))
-                        throw new Exception($"HTTP {(int)res.StatusCode} from {new Uri(url).Host}");
-                    return json;
+                        throw new HttpStatusException(status, $"HTTP {status} from {new Uri(url).Host}");
+                    return Tuple.Create(status, json);
                 }
             }
         }
+    }
+
+    /// <summary>An HTTP failure that carries the status code.</summary>
+    public sealed class HttpStatusException : Exception
+    {
+        public int StatusCode { get; }
+        public HttpStatusException(int status, string message) : base(message) { StatusCode = status; }
     }
 
     /// <summary>Null-safe JSON navigation for deeply nested InnerTube replies.</summary>

@@ -33,57 +33,88 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Background art -->
+        <!-- Background art at 0.75 on black -->
         <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.75" IsHitTestVisible="False" />
-        <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="#00000000" Offset="0.35" />
-                    <GradientStop Color="#CC000000" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
 
         <!-- Title bar -->
         <Grid Height="45" VerticalAlignment="Top" Background="{StaticResource TitleBarBrush}">
             <TextBlock x:Name="TitleBar" Text="NOW PLAYING" Style="{StaticResource TitleBarText}" />
         </Grid>
 
+        <!-- now playing / about / queue (no pivot headers, as on WP8) -->
         <Pivot x:Name="Hub" Margin="0,45,0,0" HeaderTemplate="{StaticResource NoHeader}"
                SelectionChanged="Hub_SelectionChanged">
             <!-- now playing -->
             <PivotItem Margin="0">
-                <Grid Margin="9,0,9,2">
-                    <Grid VerticalAlignment="Bottom" Margin="9,0,9,2">
+                <Grid>
+                    <Grid VerticalAlignment="Bottom" Margin="18,0,9,2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="146" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
+                        <!-- 146 px art (WP8 194 px) -->
                         <Grid Width="146" Height="146" Background="{StaticResource MixAccentBrush}">
                             <Image Source="ms-appx:///Assets/mr/DefaultArtwork300.png" Stretch="UniformToFill" />
                             <Image x:Name="Art" Stretch="UniformToFill" />
                         </Grid>
                         <Grid Grid.Column="1">
-                            <StackPanel VerticalAlignment="Top" Margin="9,4,0,0">
+                            <StackPanel VerticalAlignment="Top" Margin="9,6,0,0">
                                 <TextBlock x:Name="SongTitle" Style="{StaticResource LargeBoldText}" Foreground="White"
-                                           TextWrapping="Wrap" MaxHeight="54" LineHeight="27"
-                                           LineStackingStrategy="BlockLineHeight" TextTrimming="WordEllipsis" />
+                                           TextWrapping="Wrap" MaxHeight="54" MaxWidth="170" HorizontalAlignment="Left"
+                                           LineHeight="27" LineStackingStrategy="BlockLineHeight" TextTrimming="WordEllipsis" />
                                 <TextBlock x:Name="SongArtist" Style="{StaticResource NormalText}" Foreground="White"
-                                           Margin="0,-2,0,0" />
+                                           MaxWidth="170" HorizontalAlignment="Left" Margin="0,-3,0,0" />
                                 <TextBlock x:Name="RateStatus" Style="{StaticResource SmallText}" TextWrapping="Wrap"
                                            Margin="0,4,0,0" Visibility="Collapsed" />
                             </StackPanel>
-                            <!-- thumbs (like / dislike) -->
-                            <StackPanel x:Name="RatePanel" Orientation="Horizontal" VerticalAlignment="Bottom"
-                                        Margin="0,0,0,-6">
-                                <Button x:Name="LikeButton" Style="{StaticResource GlyphButton}" Content="&#xE8E1;"
+                            <!-- thumbs up / down, 136 px wide (WP8 182 px) -->
+                            <Grid x:Name="RatePanel" Width="136" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                  Margin="0,0,0,-3">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="LikeButton" Style="{StaticResource GlyphButton}" Width="68" Content="&#xE8E1;"
                                         Click="Like_Click" />
-                                <Button x:Name="DislikeButton" Style="{StaticResource GlyphButton}" Content="&#xE8E0;"
-                                        Click="Dislike_Click" />
-                            </StackPanel>
+                                <Button x:Name="DislikeButton" Grid.Column="1" Style="{StaticResource GlyphButton}" Width="68"
+                                        Content="&#xE8E0;" Click="Dislike_Click" />
+                            </Grid>
                         </Grid>
                     </Grid>
+
+                    <!-- sidebar toggles, top right (WP8 72 px) -->
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9,14,0,0">
+                        <Button x:Name="ShuffleToggle" Style="{StaticResource GlyphButton}" Content="&#xE8B1;"
+                                Click="Shuffle_Click" />
+                        <Button x:Name="RepeatToggle" Style="{StaticResource GlyphButton}" Content="&#xE8EE;"
+                                Click="Repeat_Click" />
+                    </StackPanel>
                 </Grid>
+            </PivotItem>
+
+            <!-- about -->
+            <PivotItem Margin="0">
+                <ScrollViewer Margin="9,0,0,0" VerticalScrollBarVisibility="Hidden">
+                    <StackPanel>
+                        <TextBlock x:Name="AboutArtist" Style="{StaticResource NormalText}" Foreground="White"
+                                   Margin="9,29,18,18" />
+                        <Button x:Name="MoreFromArtist" Style="{StaticResource LinkButton}" Margin="0,0,0,9"
+                                Click="MoreFromArtist_Click">
+                            <TextBlock Text="more from this artist" Style="{StaticResource LargeText}" Foreground="White"
+                                       Margin="9,0,9,0" />
+                        </Button>
+                        <Button x:Name="AlbumLink" Style="{StaticResource LinkButton}" Click="Album_Click">
+                            <StackPanel Margin="9,0,9,0">
+                                <TextBlock Text="album" Style="{StaticResource SubtleText}" />
+                                <TextBlock x:Name="AlbumName" Style="{StaticResource LargeText}" Foreground="White"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="AboutEmpty" Style="{StaticResource NormalText}" Foreground="White"
+                                   TextWrapping="Wrap" Margin="9,0,18,0" Visibility="Collapsed"
+                                   Text="there is nothing more to show for this song." />
+                    </StackPanel>
+                </ScrollViewer>
             </PivotItem>
 
             <!-- queue -->
@@ -93,7 +124,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="queue" Style="{StaticResource NormalText}" Foreground="White" Margin="9,20,18,18" />
+                    <TextBlock Text="queue" Style="{StaticResource NormalText}" Foreground="White" Margin="9,29,18,18" />
                     <ListView x:Name="QueueList" Grid.Row="1" Margin="9,0,0,0" ItemTemplate="{StaticResource QueueRow}"
                               ItemContainerStyle="{StaticResource PlainListItem}" SelectionMode="None"
                               IsItemClickEnabled="True" ItemClick="Queue_ItemClick">
@@ -107,21 +138,23 @@
             </PivotItem>
         </Pivot>
 
-        <!-- Progress + transport -->
-        <Grid Grid.Row="1" Margin="0,0,0,25">
+        <!-- Progress + transport (WP8: progress bar with 13 px times, 82 px transport row, 34 px bottom margin) -->
+        <Grid Grid.Row="1" Margin="0,0,0,25.5">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="62" />
             </Grid.RowDefinitions>
-            <Grid Margin="18,0,18,4">
+            <Grid Margin="18,0,18,4.5">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Slider x:Name="SeekBar" Minimum="0" Maximum="1" StepFrequency="1" IsThumbToolTipEnabled="False"
-                        Margin="0,0,0,-12" />
-                <TextBlock x:Name="PosText" Grid.Row="1" Style="{StaticResource ProgressText}" HorizontalAlignment="Left" />
-                <TextBlock x:Name="LenText" Grid.Row="1" Style="{StaticResource ProgressText}" HorizontalAlignment="Right" />
+                <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Background="{StaticResource SemiWhiteBrush}"
+                             Padding="0" Margin="0" />
+                <TextBlock x:Name="PosText" Grid.Row="1" Margin="0,2,0,0" Style="{StaticResource ProgressText}"
+                           HorizontalAlignment="Left" />
+                <TextBlock x:Name="LenText" Grid.Row="1" Margin="0,2,0,0" Style="{StaticResource ProgressText}"
+                           HorizontalAlignment="Right" />
             </Grid>
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button Style="{StaticResource RoundButton}" Content="&#xE892;" Click="Prev_Click" />

@@ -7,7 +7,6 @@ using MetroTunes.Services;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Navigation;
 
@@ -46,13 +45,13 @@ namespace MetroTunes
     /// <summary>Player: art, title/artist, thumbs, seek, transport; swipe for the queue. Parameter "queue" opens the queue.</summary>
     public sealed partial class NowPlayingPage : Page
     {
+        private const int QueueIndex = 2;
+
         // Ratings set in this session (the Data API rating is not read back for every track).
         private static readonly Dictionary<string, string> Ratings = new Dictionary<string, string>();
 
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private bool _active;
-        private bool _dragging;
-        private bool _settingSeek;
 
         private IReadOnlyList<Track> _queueRef;
         private List<QueueRow> _rows = new List<QueueRow>();
@@ -63,17 +62,13 @@ namespace MetroTunes
         {
             InitializeComponent();
             _timer.Tick += (s, e) => UpdatePosition();
-            SeekBar.AddHandler(PointerPressedEvent, new PointerEventHandler(Seek_PointerPressed), true);
-            SeekBar.AddHandler(PointerReleasedEvent, new PointerEventHandler(Seek_PointerReleased), true);
-            SeekBar.AddHandler(PointerCanceledEvent, new PointerEventHandler(Seek_PointerReleased), true);
-            SeekBar.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(Seek_PointerReleased), true);
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
             _active = true;
-            if (e.Parameter as string == "queue") Hub.SelectedIndex = 1;
+            if (e.Parameter as string == "queue") Hub.SelectedIndex = QueueIndex;
             Player.Instance.Changed += OnPlayerChanged;
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
             Update();
@@ -118,6 +113,7 @@ namespace MetroTunes
                 Art.Source = null;
                 BackArt.Source = null;
                 _shownId = null;
+                UpdateAbout(null);
             }
             else if (t.VideoId != _shownId)
             {
@@ -127,6 +123,7 @@ namespace MetroTunes
                 Art.Source = Ui.Bitmap(t.ThumbUrl, 440);
                 BackArt.Source = Ui.Bitmap(t.ThumbUrl, 720);
                 RateStatus.Visibility = Visibility.Collapsed;
+                UpdateAbout(t);
             }
 
             bool signedIn = false;
@@ -135,7 +132,11 @@ namespace MetroTunes
             PaintRating();
 
             PlayButton.Content = p.IsPlaying ? "" : "";
-            NextButton.IsEnabled = p.Index + 1 < p.Queue.Count;
+            NextButton.IsEnabled = p.Index + 1 < p.Queue.Count || p.Repeat;
+            var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
+            var white = (Brush)Application.Current.Resources["WhiteBrush"];
+            ShuffleToggle.Foreground = p.Shuffle ? accent : white;
+            RepeatToggle.Foreground = p.Repeat ? accent : white;
 
             UpdateQueue();
             UpdatePosition();
@@ -146,26 +147,37 @@ namespace MetroTunes
             var p = Player.Instance;
             var len = p.Length;
             var pos = p.Position;
+            if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
             LenText.Text = Ui.Time(len);
-            if (_dragging) return;
             PosText.Text = Ui.Time(pos);
-            _settingSeek = true;
-            SeekBar.Maximum = Math.Max(1, len.TotalSeconds);
-            SeekBar.Value = Math.Min(SeekBar.Maximum, Math.Max(0, pos.TotalSeconds));
-            _settingSeek = false;
+            Progress.Value = len > TimeSpan.Zero ? Math.Min(100, 100 * pos.TotalSeconds / len.TotalSeconds) : 0;
         }
 
-        // ---------------------------------------------------------------- seek
+        // ---------------------------------------------------------------- about
 
-        private void Seek_PointerPressed(object sender, PointerRoutedEventArgs e) => _dragging = true;
-
-        private void Seek_PointerReleased(object sender, PointerRoutedEventArgs e)
+        private void UpdateAbout(Track t)
         {
-            if (!_dragging) return;
-            _dragging = false;
-            if (_settingSeek) return;
-            Player.Instance.Seek(TimeSpan.FromSeconds(SeekBar.Value));
-            PosText.Text = Ui.Time(TimeSpan.FromSeconds(SeekBar.Value));
+            AboutArtist.Text = t == null ? "" : Ui.Upper(t.Artist);
+            MoreFromArtist.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.ArtistId));
+            AlbumLink.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.AlbumId));
+            AlbumName.Text = t == null ? "" : (t.Album ?? "");
+            AboutEmpty.Visibility = Ui.Show(MoreFromArtist.Visibility == Visibility.Collapsed
+                                            && AlbumLink.Visibility == Visibility.Collapsed);
+        }
+
+        private void MoreFromArtist_Click(object sender, RoutedEventArgs e)
+        {
+            var t = Player.Instance.Current;
+            if (t == null || string.IsNullOrEmpty(t.ArtistId)) return;
+            Frame.Navigate(typeof(ArtistPage), new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
+        }
+
+        private void Album_Click(object sender, RoutedEventArgs e)
+        {
+            var t = Player.Instance.Current;
+            if (t == null || string.IsNullOrEmpty(t.AlbumId)) return;
+            Frame.Navigate(typeof(CollectionPage),
+                new Item { Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album, Subtitle = t.Artist, ThumbUrl = t.ThumbUrl });
         }
 
         // ---------------------------------------------------------------- transport
@@ -173,6 +185,8 @@ namespace MetroTunes
         private void Prev_Click(object sender, RoutedEventArgs e) => Player.Instance.Previous();
         private void Play_Click(object sender, RoutedEventArgs e) => Player.Instance.Toggle();
         private void Next_Click(object sender, RoutedEventArgs e) => Player.Instance.Next();
+        private void Shuffle_Click(object sender, RoutedEventArgs e) => Player.Instance.Shuffle = !Player.Instance.Shuffle;
+        private void Repeat_Click(object sender, RoutedEventArgs e) => Player.Instance.Repeat = !Player.Instance.Repeat;
 
         // ---------------------------------------------------------------- queue
 
@@ -195,14 +209,14 @@ namespace MetroTunes
             if (idx >= 0 && idx < _rows.Count)
             {
                 _rows[idx].IsCurrent = true;
-                if (Hub.SelectedIndex != 1) QueueList.ScrollIntoView(_rows[idx], ScrollIntoViewAlignment.Leading);
+                if (Hub.SelectedIndex != QueueIndex) QueueList.ScrollIntoView(_rows[idx], ScrollIntoViewAlignment.Leading);
             }
         }
 
         private void Hub_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (QueueList == null) return;
-            if (Hub.SelectedIndex == 1 && _markedIndex >= 0 && _markedIndex < _rows.Count)
+            if (Hub.SelectedIndex == QueueIndex && _markedIndex >= 0 && _markedIndex < _rows.Count)
                 QueueList.ScrollIntoView(_rows[_markedIndex], ScrollIntoViewAlignment.Leading);
         }
 

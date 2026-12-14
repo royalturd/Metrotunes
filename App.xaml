@@ -29,11 +29,12 @@
         <SolidColorBrush x:Key="TitleBarBrush" Color="#4D303030" />
 
         <!-- Fonts -->
-        <FontFamily x:Key="FontNormal">Segoe UI</FontFamily>
-        <FontFamily x:Key="FontLight">Segoe UI Light</FontFamily>
-        <FontFamily x:Key="FontSemiLight">Segoe UI Semilight</FontFamily>
-        <FontFamily x:Key="FontSemiBold">Segoe UI Semibold</FontFamily>
-        <FontFamily x:Key="FontBlack">Segoe UI Black</FontFamily>
+        <!-- Segoe WP first (phone), Segoe UI as the fallback elsewhere -->
+        <FontFamily x:Key="FontNormal">Segoe WP, Segoe UI</FontFamily>
+        <FontFamily x:Key="FontLight">Segoe WP Light, Segoe UI Light</FontFamily>
+        <FontFamily x:Key="FontSemiLight">Segoe WP SemiLight, Segoe UI Semilight</FontFamily>
+        <FontFamily x:Key="FontSemiBold">Segoe WP Semibold, Segoe UI Semibold</FontFamily>
+        <FontFamily x:Key="FontBlack">Segoe WP Black, Segoe UI Black</FontFamily>
         <FontFamily x:Key="FontGlyph">Segoe MDL2 Assets</FontFamily>
 
         <x:Double x:Key="FontSizeSmall">14</x:Double>
@@ -100,9 +101,17 @@
             <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
         </Style>
         <Style x:Key="ProgressText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="9.75" />
             <Setter Property="Foreground" Value="White" />
         </Style>
+
+        <!-- WP8-style application bar: minimized, chrome colour at 0.7 -->
+        <SolidColorBrush x:Key="AppBarBrush" Color="#B21F1F1F" />
+
+        <!-- Header for a pivot nested inside a hub item -->
+        <DataTemplate x:Key="SubPivotHeader">
+            <TextBlock Text="{Binding}" FontFamily="{StaticResource FontSemiLight}" FontSize="24" />
+        </DataTemplate>
 
         <!-- Pivot header: big light lowercase -->
         <DataTemplate x:Key="PivotHeader">
@@ -219,7 +228,7 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Width="58" Height="58" Stroke="White" StrokeThickness="2" Fill="Transparent" />
+                            <Ellipse x:Name="Ring" Width="62" Height="62" Stroke="White" StrokeThickness="2" Fill="Transparent" />
                             <ContentPresenter x:Name="Glyph" Content="{TemplateBinding Content}"
                                               Foreground="{TemplateBinding Foreground}"
                                               HorizontalAlignment="Center" VerticalAlignment="Center" />

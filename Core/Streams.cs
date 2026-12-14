@@ -11,12 +11,12 @@ namespace MetroTunes.Core
     /// return plain (non-ciphered) stream URLs, so no JavaScript deciphering is needed.
     /// Client values are copied from yt-dlp extractor/youtube/_base.py INNERTUBE_CLIENTS.
     ///
-    /// RISK: the URL is fetched later by Windows.Media (MediaBinder -> args.SetUri), which
-    /// sends its own User-Agent, not the player client's. googlevideo URLs from mobile/VR
-    /// clients may be bound to the requesting client (and may need a PO token), and then fail
-    /// with HTTP 403 in the media pipeline. If that happens, the fallback is to download
-    /// through Http.Client with the client's User-Agent and hand the stream to
-    /// MediaSource.CreateFromStream instead of a URI.
+    /// Tested 2026-12-14 against live YouTube: VISIONOS and ANDROID_VR both return itag 140
+    /// URLs, but only when visitorData is sent; without it the reply is LOGIN_REQUIRED
+    /// ("Sign in to confirm you're not a bot"). The URLs served HTTP 200/206 to any
+    /// User-Agent (phone browser, NSPlayer, none), so Windows.Media can fetch them directly
+    /// (MediaBinder -> args.SetUri). If that ever starts failing with HTTP 403, the fallback
+    /// is to download through Http.Client and use MediaSource.CreateFromStream.
     /// </summary>
     public static class Streams
     {
@@ -92,7 +92,7 @@ namespace MetroTunes.Core
             if (string.IsNullOrEmpty(Music.VisitorData))
             {
                 try { await Music.EnsureVisitorAsync(); }
-                catch (Exception) { /* not fatal: player works without it, just less reliably */ }
+                catch (Exception) { /* try anyway; without visitorData YouTube usually answers LOGIN_REQUIRED */ }
             }
 
             string last = "no player client returned a stream";
@@ -168,13 +168,12 @@ namespace MetroTunes.Core
             var err = reply.Obj("error");
             if (err != null) throw new Exception(err.Str("message") ?? err.Str("status") ?? "player error");
 
-            var vd = reply.Str("responseContext", "visitorData");
-            if (!string.IsNullOrEmpty(vd) && string.IsNullOrEmpty(Music.VisitorData)) Music.VisitorData = vd;
+            Music.TrySetVisitorData(reply.Str("responseContext", "visitorData"));
             return reply;
         }
 
         /// <summary>itag 140 if present, else the highest-bitrate "audio/mp4" format with a plain url.</summary>
-        private static string PickAudio(JsonArray formats)
+        internal static string PickAudio(JsonArray formats)
         {
             string best = null;
             double bestRate = -1;
@@ -193,7 +192,7 @@ namespace MetroTunes.Core
         }
 
         /// <summary>UTC time from the "expire=&lt;unix seconds&gt;" query parameter, or null.</summary>
-        private static DateTime? ParseExpire(string url)
+        internal static DateTime? ParseExpire(string url)
         {
             int q = url.IndexOf('?');
             if (q < 0) return null;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using MetroTunes.Core;
 using MetroTunes.Services;
@@ -11,6 +12,7 @@ using Windows.Storage;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
 
@@ -26,6 +28,7 @@ namespace MetroTunes
             {
                 Debug.WriteLine("Unobserved task exception: " + e.Exception);
                 e.SetObserved();
+                ErrorLog.Append(e.Exception);
             };
         }
 
@@ -59,9 +62,52 @@ namespace MetroTunes
             Debug.WriteLine("Unhandled exception: " + e.Exception);
             // Network and parse errors must never kill the app; only let truly fatal ones through.
             var ex = e.Exception;
+            ErrorLog.Append(ex);
             if (ex is OutOfMemoryException)
                 return;
             e.Handled = true;
+            ShowStatus("something went wrong. details are in errors.log.");
+        }
+
+        private static Popup _statusPopup;
+
+        /// <summary>Short non-blocking banner at the top of the window (UI thread only).</summary>
+        private static void ShowStatus(string text)
+        {
+            try
+            {
+                if (_statusPopup != null) _statusPopup.IsOpen = false;
+                var width = Window.Current.Bounds.Width;
+                var banner = new Border
+                {
+                    Width = width,
+                    Background = (Windows.UI.Xaml.Media.Brush)Current.Resources["MixAccentBrush"],
+                    Padding = new Thickness(18, 10, 18, 10),
+                    Child = new TextBlock
+                    {
+                        Text = text,
+                        FontSize = 15,
+                        Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.White),
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                };
+                var popup = new Popup { Child = banner, IsLightDismissEnabled = false };
+                banner.Tapped += (s, a) => popup.IsOpen = false;
+                _statusPopup = popup;
+                popup.IsOpen = true;
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                timer.Tick += (s, a) =>
+                {
+                    timer.Stop();
+                    popup.IsOpen = false;
+                    if (_statusPopup == popup) _statusPopup = null;
+                };
+                timer.Start();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("ShowStatus failed: " + ex.Message);
+            }
         }
     }
 
@@ -188,6 +234,7 @@ namespace MetroTunes
         {
             if (string.IsNullOrWhiteSpace(q)) return;
             q = q.Trim();
+            if (q.Length > 100) q = q.Substring(0, 100);
             lock (Gate)
             {
                 var arr = new JsonArray();
@@ -227,6 +274,60 @@ namespace MetroTunes
         {
             try { ApplicationData.Current.LocalSettings.Values[key] = a.Stringify(); }
             catch (Exception ex) { Debug.WriteLine("Recent.Save: " + ex.Message); }
+        }
+    }
+
+    /// <summary>
+    /// Appends exceptions to LocalFolder\errors.log (time, type, message, stack), keeping the
+    /// newest ~64 KB. Fire-and-forget; never throws.
+    /// </summary>
+    public static class ErrorLog
+    {
+        private const string FileName = "errors.log";
+        private const int MaxChars = 64 * 1024;
+        private static readonly SemaphoreSlim Lock = new SemaphoreSlim(1, 1);
+
+        public static void Append(Exception ex)
+        {
+            if (ex == null) return;
+            string entry;
+            try
+            {
+                entry = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") + "  " + ex.GetType().FullName + ": "
+                    + ex.Message + "\r\n" + ex.StackTrace + "\r\n\r\n";
+            }
+            catch { return; }
+            var ignored = WriteAsync(entry);
+        }
+
+        private static async Task WriteAsync(string entry)
+        {
+            try
+            {
+                await Lock.WaitAsync();
+                try
+                {
+                    var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(
+                        FileName, CreationCollisionOption.OpenIfExists);
+                    var text = (await FileIO.ReadTextAsync(file)) + entry;
+                    if (text.Length > MaxChars)
+                    {
+                        // Trim oldest entries, cutting at an entry boundary.
+                        text = text.Substring(text.Length - MaxChars);
+                        int cut = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                        if (cut >= 0 && cut + 4 < text.Length) text = text.Substring(cut + 4);
+                    }
+                    await FileIO.WriteTextAsync(file, text);
+                }
+                finally
+                {
+                    Lock.Release();
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine("ErrorLog write failed: " + e.Message);
+            }
         }
     }
 }

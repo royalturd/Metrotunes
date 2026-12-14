@@ -28,7 +28,33 @@
                            Margin="9,9,0,0" VerticalAlignment="Top" />
             </Grid>
         </DataTemplate>
+
+        <!-- Contributing artist tile: square picture with the name under it (WP8 207 px) -->
+        <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
+            <StackPanel Width="155" Margin="0,0,13.5,18">
+                <Grid Width="155" Height="155" Background="{StaticResource MixAccentBrush}">
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" />
+                    <Image Stretch="UniformToFill">
+                        <Image.Source>
+                            <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                        </Image.Source>
+                    </Image>
+                </Grid>
+                <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
+                           FontSize="{StaticResource FontSizeNormal}" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
+            </StackPanel>
+        </DataTemplate>
     </Page.Resources>
+
+    <Page.BottomAppBar>
+        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
+            <AppBarButton x:Name="NowPlayingBarButton" Label="now playing" Click="NowPlayingBar_Click">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE768;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
+    </Page.BottomAppBar>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -81,6 +107,21 @@
                         <TextBlock x:Name="ErrorText" Style="{StaticResource NormalText}" TextWrapping="Wrap" />
                         <Button Content="retry" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="Retry_Click" />
                     </StackPanel>
+                </Grid>
+            </PivotItem>
+            <PivotItem x:Name="ArtistsItem" Header="artists">
+                <Grid>
+                    <GridView x:Name="ArtistGrid" ItemTemplate="{StaticResource ArtistTile}"
+                              ItemContainerStyle="{StaticResource PlainGridItem}" SelectionMode="None"
+                              IsItemClickEnabled="True" ItemClick="Artist_Click">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                    </GridView>
+                    <TextBlock x:Name="ArtistsEmpty" Text="no artist pages for these songs." Style="{StaticResource NormalText}"
+                               Visibility="Collapsed" />
                 </Grid>
             </PivotItem>
         </Pivot>

@@ -157,8 +157,7 @@ def read_meta(rs, t, artists, allow_plain):
             if pt == "MUSIC_PAGE_TYPE_ALBUM" or (bid or "").startswith("MPRE"):
                 if t.get("Album") is None:
                     t["Album"], t["AlbumId"] = x, bid
-            elif pt in ("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL", "MUSIC_PAGE_TYPE_LIBRARY_ARTIST") \
-                    or (bid or "").startswith("UC"):
+            elif (bid or "").startswith("UC"):  # artist or user channel
                 if x:
                     artists.append(x)
                 if t.get("ArtistId") is None:
@@ -178,6 +177,13 @@ def read_meta(rs, t, artists, allow_plain):
             continue
         if allow_plain:
             artists.append(x)
+
+
+def first_non_empty(*xs):
+    for x in xs:
+        if x:
+            return x
+    return None
 
 
 def join(xs):
@@ -292,9 +298,9 @@ def parse_card(c):
 
 
 def parse_carousel(c):
-    shelf = {"Title": runs(c, "header", "musicCarouselShelfBasicHeaderRenderer", "title")
-             or runs(c, "header", "musicImmersiveCarouselShelfBasicHeaderRenderer", "title")
-             or runs(c, "header", "musicCarouselShelfBasicHeaderRenderer", "strapline"), "Items": []}
+    shelf = {"Title": first_non_empty(runs(c, "header", "musicCarouselShelfBasicHeaderRenderer", "title"),
+                                      runs(c, "header", "musicImmersiveCarouselShelfBasicHeaderRenderer", "title"),
+                                      runs(c, "header", "musicCarouselShelfBasicHeaderRenderer", "strapline")), "Items": []}
     for o in objects(arr(c, "contents")):
         it = parse_two_row(obj(o, "musicTwoRowItemRenderer")) or parse_list_item(obj(o, "musicResponsiveListItemRenderer"))
         if it:
@@ -434,15 +440,15 @@ def parse_collection(reply, cid):
         col["ThumbUrl"] = (best_thumb(arr(header, "thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
                            or best_thumb(arr(header, "thumbnail", "croppedSquareThumbnailRenderer", "thumbnail", "thumbnails")))
         read_meta(arr(header, "straplineTextOne", "runs"), ht, ha, True)
-        owner = join(ha) or s(header, "facepile", "avatarStackViewModel", "text", "content")
+        owner = first_non_empty(join(ha), s(header, "facepile", "avatarStackViewModel", "text", "content"))
         if not ha:
             read_meta(arr(header, "subtitle", "runs"), ht, ha, False)
         sub_runs = arr(header, "subtitle", "runs")
         sub = runs(header, "subtitle")
-        if owner and sub is not None and sub_runs and owner not in sub:
+        if owner and sub and sub_runs and owner not in sub:
             first = s(sub_runs, 0, "text") or ""
             sub = first + " • " + owner + sub[len(first):]
-        col["Subtitle"] = sub or owner
+        col["Subtitle"] = first_non_empty(sub, owner)
     shelf = None
     for sct in objects(arr(two, "secondaryContents", "sectionListRenderer", "contents")):
         shelf = obj(sct, "musicShelfRenderer") or obj(sct, "musicPlaylistShelfRenderer")
@@ -501,7 +507,7 @@ def parse_panel_video(r):
         return None
     a = []
     read_meta(arr(r, "longBylineText", "runs"), t, a, True)
-    t["Artist"] = join(a) or runs(r, "shortBylineText")
+    t["Artist"] = first_non_empty(join(a), runs(r, "shortBylineText"))
     d = parse_duration(runs(r, "lengthText"))
     if d > 0:
         t["Duration"] = d

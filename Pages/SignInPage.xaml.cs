@@ -151,7 +151,13 @@ namespace MetroTunes
             }
             catch (OperationCanceledException)
             {
-                // navigated away or cancelled
+                // Our own cancel (navigated away / cancel button) needs nothing; any other is a timeout.
+                if (!cts.IsCancellationRequested)
+                {
+                    if (_cts == cts) _cts = null;
+                    Refresh();
+                    ShowError("sign in timed out. try again.");
+                }
             }
             catch (Exception ex)
             {
