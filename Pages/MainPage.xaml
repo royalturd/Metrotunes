@@ -1,0 +1,311 @@
+<Page
+    x:Class="MetroTunes.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
+    xmlns:core="using:MetroTunes.Core"
+    NavigationCacheMode="Required"
+    Background="Black">
+
+    <Page.Resources>
+        
+        <!-- Square mix tile: art with an accent strip carrying the name (WP8 207 px) -->
+        <DataTemplate x:Key="MixTile" x:DataType="core:Item">
+            <Grid Width="156" Height="156" Background="{StaticResource MixAccentBrush}">
+                <Image Stretch="UniformToFill">
+                    <Image.Source>
+                        <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                    </Image.Source>
+                </Image>
+                <Grid Height="45" VerticalAlignment="Bottom">
+                    <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
+                    <TextBlock Text="{x:Bind local:Ui.Lower(Title)}" Style="{StaticResource TileText}" Margin="9,0,9,0"
+                               VerticalAlignment="Center" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Result row: 90 px packshot, bold title, subtitle (WP8 120 px) -->
+        <DataTemplate x:Key="ItemRow" x:DataType="core:Item">
+            <Grid Height="90" Margin="0,0,0,9">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{StaticResource MixAccentBrush}" />
+                <Image Stretch="UniformToFill">
+                    <Image.Source>
+                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                    </Image.Source>
+                </Image>
+                <StackPanel Grid.Column="1" Margin="9,10,0,0">
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
+                    <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource NormalText}" Margin="0,-2,0,0" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RecentSearch">
+            <TextBlock Text="{Binding}" Style="{StaticResource LargeText}" Margin="0,0,0,18" />
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Hub background: current track art, dimmed -->
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
+
+        <Pivot x:Name="Hub" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
+               SelectionChanged="Hub_SelectionChanged">
+            <Pivot.TitleTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" FontFamily="{StaticResource FontLight}" FontSize="48" Margin="0,-6,0,-6" />
+                </DataTemplate>
+            </Pivot.TitleTemplate>
+
+            <!-- play: big now-playing / play-me tile, shortcuts and recent tracks -->
+            <PivotItem Header="play">
+                <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                    <Grid HorizontalAlignment="Left">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <Button x:Name="NowTile" Width="171" Height="171" Margin="0,0,9,9"
+                                    Style="{StaticResource TileButton}" Click="NowTile_Click">
+                                <Grid>
+                                    <Image x:Name="NowArt" Stretch="UniformToFill" />
+                                    <Rectangle x:Name="NowShade" Fill="Black" Opacity="0.1" Visibility="Collapsed" />
+                                    <TextBlock x:Name="NowName" Style="{StaticResource TileText}" VerticalAlignment="Top"
+                                               FontSize="{StaticResource TileFontSizeMedium}" Margin="9,9,9,0" MaxHeight="52"
+                                               Visibility="Collapsed" />
+                                    <TextBlock x:Name="NowTime" FontFamily="{StaticResource FontBlack}" FontSize="52"
+                                               Foreground="White" Opacity="0.7" HorizontalAlignment="Right"
+                                               VerticalAlignment="Bottom" Margin="0,0,6,-12" Visibility="Collapsed" />
+                                    <Grid x:Name="PlayMeBig">
+                                        <Image Source="ms-appx:///Assets/mr/PlayMeTileIcon.png" Stretch="Uniform" />
+                                        <TextBlock Text="play me" Style="{StaticResource TileText}"
+                                                   FontSize="{StaticResource TileFontSizeMedium}" />
+                                    </Grid>
+                                </Grid>
+                            </Button>
+
+                            <Button x:Name="PlayMeSmall" HorizontalAlignment="Right" Style="{StaticResource MenuTile}"
+                                    Click="PlayMe_Click" Visibility="Collapsed">
+                                <Grid>
+                                    <Image Source="ms-appx:///Assets/mr/PlayMeTileIcon.png" Stretch="Uniform" />
+                                    <TextBlock Text="play me" Style="{StaticResource TileText}" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="SearchTile" HorizontalAlignment="Right" Style="{StaticResource MenuTile}"
+                                    Click="SearchTile_Click">
+                                <Grid>
+                                    <TextBlock Text="&#xE721;" FontFamily="{StaticResource FontGlyph}" FontSize="36"
+                                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <TextBlock Text="search" Style="{StaticResource TileText}" />
+                                </Grid>
+                            </Button>
+
+                            <Button x:Name="Recent2" HorizontalAlignment="Right" Width="72" Height="72" Margin="0,0,9,9"
+                                    Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
+                                <Grid>
+                                    <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
+                                    <Image x:Name="Recent2Art" Stretch="UniformToFill" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="0,18,0,0">
+                            <Button x:Name="Recent0" HorizontalAlignment="Left" Width="72" Height="72" Margin="0,0,9,9"
+                                    Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
+                                <Grid>
+                                    <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
+                                    <Image x:Name="Recent0Art" Stretch="UniformToFill" />
+                                </Grid>
+                            </Button>
+                            <Button HorizontalAlignment="Left" Style="{StaticResource MenuTile}" Click="MixesTile_Click">
+                                <Grid>
+                                    <Image Source="ms-appx:///Assets/mr/MixesTileIcon.png" Stretch="Uniform" />
+                                    <TextBlock Text="mixes" Style="{StaticResource TileText}" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="Recent1" HorizontalAlignment="Left" Width="72" Height="72" Margin="0,0,9,9"
+                                    Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
+                                <Grid>
+                                    <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
+                                    <Image x:Name="Recent1Art" Stretch="UniformToFill" />
+                                </Grid>
+                            </Button>
+                            <Button HorizontalAlignment="Left" Style="{StaticResource MenuTile}" Click="MyMusicTile_Click">
+                                <Grid>
+                                    <Image Source="ms-appx:///Assets/mr/MyMusicTileIcon.png" Stretch="Uniform" />
+                                    <TextBlock Text="my music" Style="{StaticResource TileText}" />
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+
+                        <Button Grid.Row="1" Grid.ColumnSpan="2" x:Name="QueueLink" Style="{StaticResource LinkButton}"
+                                Content="now playing queue" FontFamily="{StaticResource FontNormal}"
+                                FontSize="{StaticResource TileFontSizeMedium}" Margin="0,12,0,12" Visibility="Collapsed"
+                                VerticalAlignment="Bottom" Click="QueueLink_Click" />
+                    </Grid>
+                </ScrollViewer>
+            </PivotItem>
+
+            <!-- mixes: home shelves (+ charts) as grouped tiles -->
+            <PivotItem Header="mixes">
+                <Grid>
+                    <GridView x:Name="MixesGrid"
+                              ItemTemplate="{StaticResource MixTile}" ItemContainerStyle="{StaticResource PlainGridItem}"
+                              SelectionMode="None" IsItemClickEnabled="True" ItemClick="Item_Click">
+                        <GridView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsWrapGrid Orientation="Horizontal" ItemWidth="168" ItemHeight="168" />
+                            </ItemsPanelTemplate>
+                        </GridView.ItemsPanel>
+                        <GridView.GroupStyle>
+                            <GroupStyle HidesIfEmpty="True">
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate x:DataType="core:Shelf">
+                                        <TextBlock Text="{x:Bind local:Ui.Lower(Title)}" Style="{StaticResource LargeText}"
+                                                   Margin="0,0,0,3" />
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </GridView.GroupStyle>
+                    </GridView>
+                    <ProgressBar x:Name="MixesProgress" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
+                    <StackPanel x:Name="MixesError" Visibility="Collapsed">
+                        <TextBlock x:Name="MixesErrorText" Style="{StaticResource NormalText}" TextWrapping="Wrap" />
+                        <Button Content="retry" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="MixesRetry_Click" />
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+
+            <!-- my music: Google library -->
+            <PivotItem Header="my music">
+                <Grid>
+                    <StackPanel x:Name="SignedOutPanel" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource LargeText}" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="sign in with your google account to see your liked songs and playlists." />
+                        <Button Content="sign in" Style="{StaticResource LinkButton}" Margin="0,18,0,0" Click="SignIn_Click" />
+                    </StackPanel>
+                    <ListView x:Name="LibraryList" ItemTemplate="{StaticResource ItemRow}"
+                              ItemContainerStyle="{StaticResource PlainListItem}" SelectionMode="None"
+                              IsItemClickEnabled="True" ItemClick="Library_ItemClick" Visibility="Collapsed">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.Header>
+                            <StackPanel Margin="0,0,0,12">
+                                <Button Style="{StaticResource LinkButton}" Click="Liked_Click">
+                                    <TextBlock Text="liked songs" Style="{StaticResource ExtraLargeText}" />
+                                </Button>
+                                <Button Style="{StaticResource LinkButton}" Click="SignIn_Click" Margin="0,6,0,0">
+                                    <TextBlock Text="account" Style="{StaticResource ExtraLargeText}" />
+                                </Button>
+                                <TextBlock Text="playlists" Style="{StaticResource SubtleText}" Margin="0,18,0,0" />
+                            </StackPanel>
+                        </ListView.Header>
+                    </ListView>
+                    <ProgressBar x:Name="LibraryProgress" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
+                    <StackPanel x:Name="LibraryError" Visibility="Collapsed">
+                        <TextBlock x:Name="LibraryErrorText" Style="{StaticResource NormalText}" TextWrapping="Wrap" />
+                        <Button Content="retry" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="LibraryRetry_Click" />
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+
+            <!-- search -->
+            <PivotItem Header="search">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <AutoSuggestBox x:Name="SearchBox" PlaceholderText="artists, songs, albums" QueryIcon="Find"
+                                    TextChanged="SearchBox_TextChanged" QuerySubmitted="SearchBox_QuerySubmitted"
+                                    FontSize="16">
+                        <AutoSuggestBox.Resources>
+                            <!-- Lightweight styling: accent field, white text, white border when focused -->
+                            <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource MixAccentColor}" Opacity="0.7" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource MixAccentColor}" Opacity="0.7" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource MixAccentColor}" Opacity="1" />
+                            <SolidColorBrush x:Key="TextControlForeground" Color="White" />
+                            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="White" />
+                            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="White" />
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="White" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#99FFFFFF" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#99FFFFFF" />
+                            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#99FFFFFF" />
+                            <SolidColorBrush x:Key="TextControlButtonForeground" Color="White" />
+                            <SolidColorBrush x:Key="TextControlButtonForegroundPointerOver" Color="White" />
+                        </AutoSuggestBox.Resources>
+                    </AutoSuggestBox>
+
+                    <StackPanel x:Name="FilterBar" Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,12" />
+
+                    <ItemsControl x:Name="RecentSearches" Grid.Row="2" ItemTemplate="{StaticResource RecentSearch}"
+                                  Tapped="RecentSearches_Tapped" />
+
+                    <ListView x:Name="ResultsList" Grid.Row="2" ItemTemplate="{StaticResource ItemRow}"
+                              ItemContainerStyle="{StaticResource PlainListItem}" SelectionMode="None"
+                              IsItemClickEnabled="True" ItemClick="Item_Click" Visibility="Collapsed">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                    </ListView>
+                    <ProgressBar x:Name="SearchProgress" Grid.Row="2" IsIndeterminate="True" VerticalAlignment="Top"
+                                 Visibility="Collapsed" />
+                    <StackPanel x:Name="SearchError" Grid.Row="2" Visibility="Collapsed">
+                        <TextBlock x:Name="SearchErrorText" Style="{StaticResource NormalText}" TextWrapping="Wrap" />
+                        <Button Content="retry" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="SearchRetry_Click" />
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+        </Pivot>
+
+        <!-- Mini player bar (hidden on "play", where the big tile does the job) -->
+        <Grid x:Name="MiniBar" Grid.Row="1" Height="60" Background="{StaticResource ChromeBrush}" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid Background="Transparent" Tapped="MiniBar_Tapped">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{StaticResource MixAccentBrush}" />
+                <Image x:Name="MiniArt" Stretch="UniformToFill" />
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="MiniTitle" FontFamily="{StaticResource FontSemiBold}" FontSize="16"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="MiniArtist" Style="{StaticResource SmallText}" />
+                </StackPanel>
+            </Grid>
+            <Button x:Name="MiniPlay" Grid.Column="1" Style="{StaticResource GlyphButton}" Content="&#xE768;"
+                    Click="MiniPlay_Click" />
+            <Button Grid.Column="2" Style="{StaticResource GlyphButton}" Content="&#xE893;" Click="MiniNext_Click" />
+        </Grid>
+    </Grid>
+</Page>

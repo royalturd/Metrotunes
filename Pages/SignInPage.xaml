@@ -1,0 +1,67 @@
+<Page
+    x:Class="MetroTunes.SignInPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Black">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="45" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="ACCOUNT" Style="{StaticResource TitleBarText}" />
+        <TextBlock x:Name="Heading" Grid.Row="1" Text="sign in" Style="{StaticResource TitleText}" Margin="18,-8,12,12" />
+        <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
+
+        <ScrollViewer Grid.Row="2" Padding="18,0,18,18">
+            <StackPanel>
+                <!-- 1. OAuth client entry (first run, or "change client") -->
+                <StackPanel x:Name="ClientPanel" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="Create an OAuth client of type 'TVs and Limited Input devices' in Google Cloud Console, enable YouTube Data API v3, then enter it here." />
+                    <TextBlock Text="client id" Style="{StaticResource SubtleText}" Margin="0,18,0,4" />
+                    <TextBox x:Name="ClientIdBox" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                             InputScope="Url" />
+                    <TextBlock Text="client secret" Style="{StaticResource SubtleText}" Margin="0,12,0,4" />
+                    <PasswordBox x:Name="ClientSecretBox" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="save" Style="{StaticResource LinkButton}" Margin="0,0,24,0" Click="SaveClient_Click" />
+                        <Button x:Name="CancelClientButton" Content="cancel" Style="{StaticResource LinkButton}"
+                                Click="CancelClient_Click" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 2. Configured, signed out -->
+                <StackPanel x:Name="SignedOutPanel" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource LargeText}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="sign in with google to use your liked songs and playlists." />
+                    <Button Content="sign in" Style="{StaticResource LinkButton}" Margin="0,18,0,0" Click="SignIn_Click" />
+                    <Button Content="change client" Style="{StaticResource LinkButton}" Margin="0,6,0,0" Click="ChangeClient_Click" />
+                </StackPanel>
+
+                <!-- 3. Device code -->
+                <StackPanel x:Name="CodePanel" Visibility="Collapsed">
+                    <TextBlock x:Name="CodeHint" Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="go to google.com/device on another device and enter this code:" />
+                    <TextBlock x:Name="CodeText" FontFamily="{StaticResource FontLight}" FontSize="54"
+                               Foreground="{StaticResource MixAccentBrush}" IsTextSelectionEnabled="True" Margin="0,12,0,12" />
+                    <TextBlock Style="{StaticResource SubtleText}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="waiting for you to approve. this page continues by itself." />
+                    <Button Content="cancel" Style="{StaticResource LinkButton}" Margin="0,18,0,0" Click="CancelSignIn_Click" />
+                </StackPanel>
+
+                <!-- 4. Signed in -->
+                <StackPanel x:Name="SignedInPanel" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource LargeText}" TextWrapping="Wrap" Text="signed in." />
+                    <Button Content="sign out" Style="{StaticResource LinkButton}" Margin="0,18,0,0" Click="SignOut_Click" />
+                    <Button Content="change client" Style="{StaticResource LinkButton}" Margin="0,6,0,0" Click="ChangeClient_Click" />
+                </StackPanel>
+
+                <TextBlock x:Name="ErrorText" Style="{StaticResource NormalText}" Foreground="{StaticResource MixAccentBrush}"
+                           TextWrapping="Wrap" TextTrimming="None" Margin="0,18,0,0" Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

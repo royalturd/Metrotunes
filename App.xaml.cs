@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using MetroTunes.Core;
+using MetroTunes.Services;
+using Windows.ApplicationModel;
+using Windows.ApplicationModel.Activation;
+using Windows.Data.Json;
+using Windows.Storage;
+using Windows.UI.Core;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media.Imaging;
+using Windows.UI.Xaml.Navigation;
+
+namespace MetroTunes
+{
+    sealed partial class App : Application
+    {
+        public App()
+        {
+            InitializeComponent();
+            UnhandledException += OnUnhandledException;
+            TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                Debug.WriteLine("Unobserved task exception: " + e.Exception);
+                e.SetObserved();
+            };
+        }
+
+        protected override void OnLaunched(LaunchActivatedEventArgs e)
+        {
+            var frame = Window.Current.Content as Frame;
+            if (frame == null)
+            {
+                frame = new Frame();
+                frame.NavigationFailed += (s, a) => Debug.WriteLine("Navigation failed: " + a.Exception);
+                Window.Current.Content = frame;
+                SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
+            }
+            if (frame.Content == null)
+                frame.Navigate(typeof(MainPage), e.Arguments);
+            Window.Current.Activate();
+        }
+
+        private static void OnBackRequested(object sender, BackRequestedEventArgs e)
+        {
+            var frame = Window.Current.Content as Frame;
+            if (frame != null && frame.CanGoBack)
+            {
+                e.Handled = true;
+                frame.GoBack();
+            }
+        }
+
+        private static void OnUnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
+        {
+            Debug.WriteLine("Unhandled exception: " + e.Exception);
+            // Network and parse errors must never kill the app; only let truly fatal ones through.
+            var ex = e.Exception;
+            if (ex is OutOfMemoryException)
+                return;
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Small UI helpers shared by the pages (also used from x:Bind function bindings).</summary>
+    public static class Ui
+    {
+        public static Uri Img(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+            if (url.StartsWith("//")) url = "https:" + url;
+            Uri u;
+            return Uri.TryCreate(url, UriKind.Absolute, out u) ? u : null;
+        }
+
+        /// <summary>Bitmap decoded at a fixed physical width to keep memory low.</summary>
+        public static BitmapImage Bitmap(string url, int decodeWidth)
+        {
+            var u = Img(url);
+            if (u == null) return null;
+            return new BitmapImage { DecodePixelWidth = decodeWidth, UriSource = u };
+        }
+
+        public static string Lower(string s) => s == null ? "" : s.ToLowerInvariant();
+        public static string Upper(string s) => s == null ? "" : s.ToUpperInvariant();
+
+        public static Visibility Show(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
+        public static Visibility ShowText(string s) => string.IsNullOrEmpty(s) ? Visibility.Collapsed : Visibility.Visible;
+
+        public static string Time(TimeSpan t)
+        {
+            if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+            return t.TotalHours >= 1
+                ? ((int)t.TotalHours) + ":" + t.Minutes.ToString("00") + ":" + t.Seconds.ToString("00")
+                : ((int)t.TotalMinutes) + ":" + t.Seconds.ToString("00");
+        }
+
+        public static Track ToTrack(Item it)
+        {
+            if (it.Track != null) return it.Track;
+            return new Track { VideoId = it.Id, Title = it.Title, Artist = it.Subtitle, ThumbUrl = it.ThumbUrl };
+        }
+
+        /// <summary>Song: play it with a radio queue behind it. Album/playlist/artist: open the page.</summary>
+        public static void Open(Frame frame, Item it)
+        {
+            if (it == null) return;
+            switch (it.Kind)
+            {
+                case ItemKind.Song:
+                    Player.Instance.PlayRadio(ToTrack(it));
+                    break;
+                case ItemKind.Album:
+                case ItemKind.Playlist:
+                    frame.Navigate(typeof(CollectionPage), it);
+                    break;
+                case ItemKind.Artist:
+                    frame.Navigate(typeof(ArtistPage), it);
+                    break;
+            }
+        }
+
+        /// <summary>Error message suitable for the in-page error text.</summary>
+        public static string Message(Exception ex)
+        {
+            var m = ex == null ? null : ex.Message;
+            if (string.IsNullOrWhiteSpace(m)) m = "something went wrong";
+            return "couldn't load this. " + m;
+        }
+    }
+
+    /// <summary>Recently played tracks and recent searches, kept in LocalSettings as small JSON arrays.</summary>
+    public static class Recent
+    {
+        private const string TracksKey = "recent_tracks";
+        private const string SearchesKey = "recent_searches";
+        private static readonly object Gate = new object();
+
+        public static List<Track> Tracks()
+        {
+            var list = new List<Track>();
+            var arr = Load(TracksKey);
+            foreach (var v in arr)
+            {
+                if (v.ValueType != JsonValueType.Object) continue;
+                var o = v.GetObject();
+                var t = new Track
+                {
+                    VideoId = o.Str("v"),
+                    Title = o.Str("t"),
+                    Artist = o.Str("a"),
+                    ThumbUrl = o.Str("i"),
+                };
+                if (!string.IsNullOrEmpty(t.VideoId)) list.Add(t);
+            }
+            return list;
+        }
+
+        public static void AddTrack(Track t)
+        {
+            if (t == null || string.IsNullOrEmpty(t.VideoId)) return;
+            lock (Gate)
+            {
+                var old = Tracks();
+                var arr = new JsonArray();
+                arr.Add(TrackJson(t));
+                foreach (var o in old)
+                {
+                    if (arr.Count >= 3) break;
+                    if (o.VideoId != t.VideoId) arr.Add(TrackJson(o));
+                }
+                Save(TracksKey, arr);
+            }
+        }
+
+        public static List<string> Searches()
+        {
+            var list = new List<string>();
+            foreach (var v in Load(SearchesKey))
+                if (v.ValueType == JsonValueType.String) list.Add(v.GetString());
+            return list;
+        }
+
+        public static void AddSearch(string q)
+        {
+            if (string.IsNullOrWhiteSpace(q)) return;
+            q = q.Trim();
+            lock (Gate)
+            {
+                var arr = new JsonArray();
+                arr.Add(JsonValue.CreateStringValue(q));
+                foreach (var s in Searches())
+                {
+                    if (arr.Count >= 5) break;
+                    if (!string.Equals(s, q, StringComparison.OrdinalIgnoreCase)) arr.Add(JsonValue.CreateStringValue(s));
+                }
+                Save(SearchesKey, arr);
+            }
+        }
+
+        private static JsonObject TrackJson(Track t)
+        {
+            var o = new JsonObject();
+            o["v"] = JsonValue.CreateStringValue(t.VideoId ?? "");
+            o["t"] = JsonValue.CreateStringValue(t.Title ?? "");
+            o["a"] = JsonValue.CreateStringValue(t.Artist ?? "");
+            o["i"] = JsonValue.CreateStringValue(t.ThumbUrl ?? "");
+            return o;
+        }
+
+        private static JsonArray Load(string key)
+        {
+            try
+            {
+                var s = ApplicationData.Current.LocalSettings.Values[key] as string;
+                JsonArray a;
+                if (s != null && JsonArray.TryParse(s, out a)) return a;
+            }
+            catch (Exception ex) { Debug.WriteLine("Recent.Load: " + ex.Message); }
+            return new JsonArray();
+        }
+
+        private static void Save(string key, JsonArray a)
+        {
+            try { ApplicationData.Current.LocalSettings.Values[key] = a.Stringify(); }
+            catch (Exception ex) { Debug.WriteLine("Recent.Save: " + ex.Message); }
+        }
+    }
+}

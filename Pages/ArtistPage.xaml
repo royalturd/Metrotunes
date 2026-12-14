@@ -1,0 +1,113 @@
+<Page
+    x:Class="MetroTunes.ArtistPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
+    xmlns:core="using:MetroTunes.Core"
+    Background="Black">
+
+    <Page.Resources>
+        <ItemsPanelTemplate x:Key="WrapPanel">
+            <ItemsWrapGrid Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+
+        <!-- Top song row: 90 px packshot, bold name, album/artist (WP8 120 px) -->
+        <DataTemplate x:Key="SongRow" x:DataType="core:Track">
+            <Grid Height="90" Margin="0,0,0,9">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{StaticResource MixAccentBrush}" />
+                <Image Stretch="UniformToFill">
+                    <Image.Source>
+                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                    </Image.Source>
+                </Image>
+                <StackPanel Grid.Column="1" Margin="9,10,0,0">
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
+                    <TextBlock Text="{x:Bind Album}" Style="{StaticResource NormalText}" Margin="0,-2,0,0" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Album / single / playlist row -->
+        <DataTemplate x:Key="ItemRow" x:DataType="core:Item">
+            <Grid Height="90" Margin="0,0,0,9">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{StaticResource MixAccentBrush}" />
+                <Image Stretch="UniformToFill">
+                    <Image.Source>
+                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                    </Image.Source>
+                </Image>
+                <StackPanel Grid.Column="1" Margin="9,10,0,0">
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
+                    <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource NormalText}" Margin="0,-2,0,0" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Similar artist tile: square picture with the name under it (WP8 207 px) -->
+        <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
+            <StackPanel Width="156" Margin="0,0,12,18">
+                <Grid Width="156" Height="156" Background="{StaticResource MixAccentBrush}">
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" />
+                    <Image Stretch="UniformToFill">
+                        <Image.Source>
+                            <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                        </Image.Source>
+                    </Image>
+                </Grid>
+                <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
+                           FontSize="{StaticResource FontSizeNormal}" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="45" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Artist picture behind everything, faded -->
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
+
+        <TextBlock x:Name="TitleBar" Style="{StaticResource TitleBarText}" />
+
+        <ProgressBar x:Name="Progress" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
+        <StackPanel x:Name="ErrorPanel" Grid.Row="1" Margin="12,12,12,0" Visibility="Collapsed">
+            <TextBlock x:Name="ErrorText" Style="{StaticResource NormalText}" TextWrapping="Wrap" />
+            <Button Content="retry" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="Retry_Click" />
+        </StackPanel>
+
+        <Pivot x:Name="Hub" Grid.Row="1" HeaderTemplate="{StaticResource PivotHeader}" Visibility="Collapsed">
+            <PivotItem Header="top songs">
+                <ListView x:Name="TopSongs" ItemTemplate="{StaticResource SongRow}"
+                          ItemContainerStyle="{StaticResource PlainListItem}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="TopSong_Click">
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                    <ListView.Header>
+                        <StackPanel Margin="0,0,0,12">
+                            <Button x:Name="RadioButton" Style="{StaticResource LinkButton}" Click="Radio_Click">
+                                <TextBlock Text="play artist mix" Style="{StaticResource ExtraLargeText}" />
+                            </Button>
+                            <Button x:Name="ShuffleButton" Style="{StaticResource LinkButton}" Click="Shuffle_Click" Margin="0,6,0,0">
+                                <TextBlock Text="shuffle top songs" Style="{StaticResource LargeText}" />
+                            </Button>
+                        </StackPanel>
+                    </ListView.Header>
+                </ListView>
+            </PivotItem>
+            <!-- one pivot item per shelf (albums, singles, fans might also like, ...) is added in code -->
+        </Pivot>
+    </Grid>
+</Page>
