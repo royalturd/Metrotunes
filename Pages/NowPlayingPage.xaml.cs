@@ -169,9 +169,65 @@ namespace MetroTunes
             var pos = p.Position;
             if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
             LenText.Text = Ui.Time(len);
+            if (_scrubbing) return;   // the finger sets the time while dragging
             PosText.Text = Ui.Time(pos);
             Progress.Value = len > TimeSpan.Zero ? Math.Min(100, 100 * pos.TotalSeconds / len.TotalSeconds) : 0;
             ScrollLyrics(pos, len);
+        }
+
+        // ---------------------------------------------------------------- scrubbing
+
+        private bool _scrubbing;
+        private double _scrubFraction;
+
+        private void Scrub_Pressed(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (Player.Instance.Current == null || Player.Instance.Length <= TimeSpan.Zero) return;
+            if (!ScrubArea.CapturePointer(e.Pointer)) return;
+            _scrubbing = true;
+            ScrubThumb.Visibility = Visibility.Visible;
+            ScrubTo(e.GetCurrentPoint(ScrubArea).Position.X);
+            e.Handled = true;
+        }
+
+        private void Scrub_Moved(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_scrubbing) return;
+            ScrubTo(e.GetCurrentPoint(ScrubArea).Position.X);
+            e.Handled = true;
+        }
+
+        private void Scrub_Released(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_scrubbing) return;
+            ScrubTo(e.GetCurrentPoint(ScrubArea).Position.X);
+            EndScrub(true);
+            ScrubArea.ReleasePointerCapture(e.Pointer);
+            e.Handled = true;
+        }
+
+        private void Scrub_Canceled(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e) => EndScrub(false);
+
+        /// <summary>Preview the time under the finger: bar, dot and left time follow it.</summary>
+        private void ScrubTo(double x)
+        {
+            var w = ScrubArea.ActualWidth;
+            if (w <= 0) return;
+            _scrubFraction = Math.Max(0, Math.Min(1, x / w));
+            Progress.Value = 100 * _scrubFraction;
+            Canvas.SetLeft(ScrubThumb, _scrubFraction * w - ScrubThumb.Width / 2);
+            PosText.Text = Ui.Time(TimeSpan.FromSeconds(Player.Instance.Length.TotalSeconds * _scrubFraction));
+        }
+
+        /// <summary>Letting go seeks to the picked time; a cancelled drag just snaps back.</summary>
+        private void EndScrub(bool seek)
+        {
+            if (!_scrubbing) return;
+            _scrubbing = false;
+            ScrubThumb.Visibility = Visibility.Collapsed;
+            var len = Player.Instance.Length;
+            if (seek && len > TimeSpan.Zero) Player.Instance.Seek(TimeSpan.FromSeconds(len.TotalSeconds * _scrubFraction));
+            UpdatePosition();
         }
 
         // ---------------------------------------------------------------- lyrics

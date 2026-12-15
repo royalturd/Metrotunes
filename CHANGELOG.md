@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (2026-12-15)
+
+### Added
+- Scrub songs: drag along the now-playing progress bar to jump to any point.
+
 ## 1.0.0 (2026-12-15)
 
 First full release. The whole interface was reworked to match the MixRadio app more closely.

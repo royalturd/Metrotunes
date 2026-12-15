@@ -217,6 +217,17 @@
                 </Grid.RowDefinitions>
                 <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Background="{StaticResource SemiWhiteBrush}"
                              Padding="0" Margin="0" />
+                <!-- Scrubbing: a finger-sized strip over the bar. Drag along it to pick a time (shown in
+                     the left time and a dot on the bar); letting go seeks there. -->
+                <Grid x:Name="ScrubArea" Height="36" Margin="0,-18,0,-18" VerticalAlignment="Center"
+                      Background="Transparent" PointerPressed="Scrub_Pressed" PointerMoved="Scrub_Moved"
+                      PointerReleased="Scrub_Released" PointerCanceled="Scrub_Canceled"
+                      PointerCaptureLost="Scrub_Canceled">
+                    <Canvas>
+                        <Ellipse x:Name="ScrubThumb" Width="15" Height="15" Canvas.Top="10.5"
+                                 Fill="{StaticResource MixAccentBrush}" Visibility="Collapsed" />
+                    </Canvas>
+                </Grid>
                 <TextBlock x:Name="PosText" Grid.Row="1" Margin="0,2.25,0,0" Style="{StaticResource ProgressText}"
                            HorizontalAlignment="Left" />
                 <TextBlock x:Name="LenText" Grid.Row="1" Margin="0,2.25,0,0" Style="{StaticResource ProgressText}"
