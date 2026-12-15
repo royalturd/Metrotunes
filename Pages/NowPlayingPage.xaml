@@ -36,11 +36,12 @@
     <Page.BottomAppBar>
         <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
             <CommandBar.SecondaryCommands>
+                <AppBarButton x:Name="LyricsMenu" Label="hide lyrics" Click="Lyrics_Click" />
                 <AppBarButton x:Name="RefreshMenu" Label="refresh mix" Click="RefreshMix_Click" />
                 <AppBarButton x:Name="PinMenu" Label="pin to start" Click="Pin_Click" />
                 <AppBarButton x:Name="ArtistMenu" Label="more from this artist" Click="MoreFromArtist_Click" />
                 <AppBarButton x:Name="DelayMenu" Label="screensaver after: 30 sec" Click="Delay_Click" />
-                <AppBarButton Label="audio settings" IsEnabled="False" />
+                <AppBarButton Label="audio settings" Click="AudioSettings_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
@@ -112,6 +113,22 @@
                             </Grid>
                         </Grid>
                     </StackPanel>
+
+                    <!-- Lyrics (ours, not MixRadio's): plain lyrics from YouTube Music above the song info,
+                         scrolled along with the song; the "…" menu turns them on and off. -->
+                    <Grid x:Name="LyricsPanel" Margin="18,9,63,162" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden">
+                            <TextBlock x:Name="LyricsText" FontFamily="{StaticResource FontNormal}" FontSize="17"
+                                       LineHeight="25" LineStackingStrategy="BlockLineHeight" Foreground="White"
+                                       TextWrapping="Wrap" Margin="0,0,0,48" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="LyricsSource" Grid.Row="1" Style="{StaticResource SmallText}" Foreground="White"
+                                   Opacity="0.5" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
+                    </Grid>
 
                     <!-- sidebar toggles, top right, margin 12,19,0,0 (player.xaml:378). Shuffle and repeat
                          use MixRadio's paths; blur, screensaver and lock-screen art are ours, in the same

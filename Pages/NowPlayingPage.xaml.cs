@@ -57,11 +57,25 @@ namespace MetroTunes
         private List<QueueRow> _rows = new List<QueueRow>();
         private int _markedIndex = -1;
         private string _shownId;
+        private string _lyricsFor;              // videoId whose lyrics are shown or loading
+        private bool _hasLyrics;
+        private DateTime _lyricsTouched;        // the user scrolled them: no auto-scroll for a while
+
+        private const string LyricsKey = "lyrics";
+
+        /// <summary>The "show lyrics" setting, on by default.</summary>
+        private static bool LyricsOn
+        {
+            get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[LyricsKey] as bool? ?? true; }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[LyricsKey] = value; }
+        }
 
         public NowPlayingPage()
         {
             InitializeComponent();
             _timer.Tick += (s, e) => UpdatePosition();
+            LyricsScroll.AddHandler(PointerPressedEvent,
+                new Windows.UI.Xaml.Input.PointerEventHandler((s, e) => _lyricsTouched = DateTime.UtcNow), true);
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -115,6 +129,7 @@ namespace MetroTunes
                 Backdrop.Apply(BackArt, null, 0);
                 _shownId = null;
                 UpdateAbout(null);
+                ShowLyrics(null);
             }
             else if (t.VideoId != _shownId)
             {
@@ -125,6 +140,7 @@ namespace MetroTunes
                 Backdrop.Apply(BackArt, t.ThumbUrl, 720);
                 RateStatus.Visibility = Visibility.Collapsed;
                 UpdateAbout(t);
+                ShowLyrics(t);
             }
 
             bool signedIn = false;
@@ -155,6 +171,65 @@ namespace MetroTunes
             LenText.Text = Ui.Time(len);
             PosText.Text = Ui.Time(pos);
             Progress.Value = len > TimeSpan.Zero ? Math.Min(100, 100 * pos.TotalSeconds / len.TotalSeconds) : 0;
+            ScrollLyrics(pos, len);
+        }
+
+        // ---------------------------------------------------------------- lyrics
+
+        private void Lyrics_Click(object sender, RoutedEventArgs e)
+        {
+            LyricsOn = !LyricsOn;
+            _lyricsFor = null;
+            ShowLyrics(Player.Instance.Current);
+        }
+
+        /// <summary>Shows (loading if needed) the lyrics for t, or hides the panel.</summary>
+        private async void ShowLyrics(Track t)
+        {
+            LyricsMenu.Label = LyricsOn ? "hide lyrics" : "show lyrics";
+            if (t == null || !LyricsOn)
+            {
+                LyricsPanel.Visibility = Visibility.Collapsed;
+                _lyricsFor = null;
+                return;
+            }
+            if (t.VideoId == _lyricsFor) return;
+            var id = t.VideoId;
+            _lyricsFor = id;
+            _hasLyrics = false;
+            LyricsText.Text = "";
+            LyricsSource.Text = "";
+            LyricsScroll.ChangeView(null, 0, null, true);
+            LyricsPanel.Visibility = Visibility.Visible;
+
+            Lyrics lyrics = null;
+            string error = null;
+            try { lyrics = await Music.LyricsAsync(id); }
+            catch (Exception ex) { error = Ui.Message(ex); }
+            if (_lyricsFor != id) return;   // the song changed while loading
+
+            _hasLyrics = lyrics != null;
+            LyricsText.Text = lyrics != null ? lyrics.Text
+                : error != null ? "lyrics could not be loaded. " + error
+                : "no lyrics for this song.";
+            LyricsText.Opacity = _hasLyrics ? 1 : 0.6;
+            LyricsSource.Text = lyrics != null && !string.IsNullOrEmpty(lyrics.Source)
+                ? Ui.Lower(lyrics.Source) : (_hasLyrics ? "lyrics from youtube music" : "");
+        }
+
+        /// <summary>
+        /// The lyrics are untimed, so they move with the song's progress (a little ahead of the
+        /// middle of the view), unless the user scrolled them in the last 6 seconds.
+        /// </summary>
+        private void ScrollLyrics(TimeSpan pos, TimeSpan len)
+        {
+            if (!_hasLyrics || LyricsPanel.Visibility != Visibility.Visible || len <= TimeSpan.Zero) return;
+            if (DateTime.UtcNow - _lyricsTouched < TimeSpan.FromSeconds(6)) return;
+            var max = LyricsScroll.ScrollableHeight;
+            if (max <= 0) return;
+            var frac = Math.Max(0, Math.Min(1, pos.TotalSeconds / len.TotalSeconds));
+            var y = Math.Round(max * frac);
+            if (Math.Abs(y - LyricsScroll.VerticalOffset) >= 1) LyricsScroll.ChangeView(null, y, null, false);
         }
 
         // ---------------------------------------------------------------- about
@@ -162,7 +237,8 @@ namespace MetroTunes
         private void UpdateAbout(Track t)
         {
             AboutArtist.Text = t == null ? "" : Ui.Upper(t.Artist);
-            MoreFromArtist.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.ArtistId));
+            // Without an artist id the artist is looked up by name (MoreFromArtist_Click).
+            MoreFromArtist.Visibility = Ui.Show(t != null && (!string.IsNullOrEmpty(t.ArtistId) || !string.IsNullOrWhiteSpace(t.Artist)));
             ArtistMenu.IsEnabled = MoreFromArtist.Visibility == Visibility.Visible;
             RefreshMenu.IsEnabled = t != null;
             PinMenu.IsEnabled = t != null && !string.IsNullOrEmpty(t.VideoId);
@@ -172,12 +248,52 @@ namespace MetroTunes
                                             && AlbumLink.Visibility == Visibility.Collapsed);
         }
 
-        private void MoreFromArtist_Click(object sender, RoutedEventArgs e)
+        private bool _findingArtist;
+
+        /// <summary>
+        /// "more from this artist": the song's artist page; when the song carries no artist id
+        /// (common on radio), the first artist an artist search for the name finds.
+        /// </summary>
+        private async void MoreFromArtist_Click(object sender, RoutedEventArgs e)
         {
             var t = Player.Instance.Current;
-            if (t == null || string.IsNullOrEmpty(t.ArtistId)) return;
-            Nav.Go(typeof(ArtistPage), new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
+            if (t == null || _findingArtist) return;
+            if (!string.IsNullOrEmpty(t.ArtistId))
+            {
+                Nav.Go(typeof(ArtistPage), new Item { Kind = ItemKind.Artist, Id = t.ArtistId, Title = t.Artist });
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(t.Artist)) return;
+            _findingArtist = true;
+            try
+            {
+                var found = await Music.SearchAsync(t.Artist, SearchFilter.Artists);
+                Item artist = null;
+                foreach (var it in found)
+                    if (it.Kind == ItemKind.Artist && !string.IsNullOrEmpty(it.Id)) { artist = it; break; }
+                if (!_active) return;
+                if (artist != null)
+                {
+                    t.ArtistId = artist.Id;   // remember it for the rest of this play
+                    Nav.Go(typeof(ArtistPage), artist);
+                }
+                else ShowRateStatus("could not find " + Ui.Lower(t.Artist) + ".");
+            }
+            catch (Exception ex)
+            {
+                if (_active) ShowRateStatus(Ui.Message(ex));
+            }
+            finally { _findingArtist = false; }
         }
+
+        /// <summary>A one-line note under the song (shares the rating status line).</summary>
+        private void ShowRateStatus(string text)
+        {
+            RateStatus.Text = text;
+            RateStatus.Visibility = Visibility.Visible;
+        }
+
+        private void AudioSettings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioSettingsPage));
 
         private void Album_Click(object sender, RoutedEventArgs e)
         {

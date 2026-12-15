@@ -75,6 +75,9 @@
     <Compile Include="Services\Player.cs" />
     <Compile Include="Services\LiveTile.cs" />
     <Compile Include="Services\Nav.cs" />
+    <Compile Include="Pages\AudioSettingsPage.xaml.cs">
+      <DependentUpon>AudioSettingsPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Pages\TopBar.xaml.cs">
       <DependentUpon>TopBar.xaml</DependentUpon>
     </Compile>
@@ -116,6 +119,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\NowPlayingPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\AudioSettingsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

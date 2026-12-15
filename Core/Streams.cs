@@ -79,13 +79,15 @@ namespace MetroTunes.Core
         public static async Task<Uri> ResolveAsync(string videoId)
         {
             if (!MusicParser.IsVideoId(videoId)) throw new ArgumentException("Invalid video id", nameof(videoId));
+            bool high = AudioQuality.HighNow;
+            var key = videoId + (high ? "|h" : "|l");
 
             lock (Gate)
             {
-                if (Cache.TryGetValue(videoId, out var hit))
+                if (Cache.TryGetValue(key, out var hit))
                 {
                     if (hit.Expires > DateTime.UtcNow) return hit.Uri;
-                    Cache.Remove(videoId);
+                    Cache.Remove(key);
                 }
             }
 
@@ -107,7 +109,7 @@ namespace MetroTunes.Core
                         last = c.Name + ": " + (reply.Str("playabilityStatus", "reason") ?? status ?? "no playability status");
                         continue;
                     }
-                    var url = PickAudio(reply.Arr("streamingData", "adaptiveFormats"));
+                    var url = PickAudio(reply.Arr("streamingData", "adaptiveFormats"), high);
                     if (url == null)
                     {
                         last = c.Name + ": no plain audio/mp4 URL";
@@ -118,7 +120,7 @@ namespace MetroTunes.Core
                     lock (Gate)
                     {
                         if (Cache.Count > 200) Cache.Clear();
-                        Cache[videoId] = new Entry { Uri = uri, Expires = expires - ExpiryMargin };
+                        Cache[key] = new Entry { Uri = uri, Expires = expires - ExpiryMargin };
                     }
                     return uri;
                 }
@@ -173,8 +175,31 @@ namespace MetroTunes.Core
         }
 
         /// <summary>itag 140 if present, else the highest-bitrate "audio/mp4" format with a plain url.</summary>
-        internal static string PickAudio(JsonArray formats)
+        internal static string PickAudio(JsonArray formats) => PickAudio(formats, true);
+
+        /// <summary>
+        /// High: as above (about 128 kbps). Low: itag 139 (about 48 kbps) if present, else the
+        /// lowest-bitrate plain audio/mp4, else whatever high would pick.
+        /// </summary>
+        internal static string PickAudio(JsonArray formats, bool high)
         {
+            if (!high)
+            {
+                string low = null;
+                double lowRate = double.MaxValue;
+                foreach (var f in formats)
+                {
+                    var url = f.Str("url");
+                    if (string.IsNullOrEmpty(url)) continue;
+                    if (f.Str("itag") == "139") return url;
+                    var mime = f.Str("mimeType");
+                    if (mime == null || !mime.StartsWith("audio/mp4", StringComparison.OrdinalIgnoreCase)) continue;
+                    var b = f.At("bitrate");
+                    double rate = b != null && b.ValueType == JsonValueType.Number ? b.GetNumber() : double.MaxValue - 1;
+                    if (rate < lowRate) { lowRate = rate; low = url; }
+                }
+                if (low != null) return low;
+            }
             string best = null;
             double bestRate = -1;
             foreach (var f in formats)
@@ -204,6 +229,46 @@ namespace MetroTunes.Core
                 return null;
             }
             return null;
+        }
+    }
+
+    /// <summary>
+    /// MixRadio's audio settings (pages\settings\audiosettings.xaml): high quality streams on
+    /// Wi-Fi and on mobile data, each a switch. Off means the low (about 48 kbps) stream.
+    /// </summary>
+    public static class AudioQuality
+    {
+        private const string WifiKey = "hq_wifi";
+        private const string CellKey = "hq_cellular";
+
+        /// <summary>High quality on Wi-Fi (and wired), on by default.</summary>
+        public static bool HighOnWifi
+        {
+            get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[WifiKey] as bool? ?? true; }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[WifiKey] = value; }
+        }
+
+        /// <summary>High quality on mobile data, off by default.</summary>
+        public static bool HighOnCellular
+        {
+            get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[CellKey] as bool? ?? false; }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[CellKey] = value; }
+        }
+
+        /// <summary>Whether the connection in use now should get the high quality stream.</summary>
+        public static bool HighNow
+        {
+            get
+            {
+                bool cellular = false;
+                try
+                {
+                    var p = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+                    cellular = p != null && p.IsWwanConnectionProfile;
+                }
+                catch (Exception) { }
+                return cellular ? HighOnCellular : HighOnWifi;
+            }
         }
     }
 }
