@@ -93,7 +93,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\*.png" />
-    <!-- MixRadio section icons, made by tools\import-mixradio-assets.ps1 (not committed). -->
+    <!-- App logos (Assets\*.png, drawn by tools\draw-logo.ps1) and MixRadio's section icons (Assets\mr). -->
     <Content Include="Assets\mr\*.png" />
     <Content Include="Properties\Default.rd.xml" />
   </ItemGroup>
