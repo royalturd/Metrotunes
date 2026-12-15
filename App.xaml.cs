@@ -48,8 +48,10 @@ namespace MetroTunes
                 LockScreenArt.Init();
             }
             if (frame.Content == null)
-                frame.Navigate(typeof(MainPage), e.Arguments);
+                frame.Navigate(typeof(MainPage));
             Window.Current.Activate();
+            var pinned = PinnedMix.Parse(e.Arguments);
+            if (pinned != null) Player.Instance.PlayRadio(pinned);
         }
 
         private static void OnBackRequested(object sender, BackRequestedEventArgs e)
@@ -289,6 +291,45 @@ namespace MetroTunes
             var m = ex == null ? null : ex.Message;
             if (string.IsNullOrWhiteSpace(m)) m = "something went wrong";
             return "couldn't load this. " + m;
+        }
+    }
+
+    /// <summary>
+    /// Start tiles pinned from the player ("pin to start"): the tile's launch arguments carry the
+    /// song, and launching from it plays that song's radio.
+    /// </summary>
+    public static class PinnedMix
+    {
+        private const string Prefix = "radio:";
+
+        public static string TileId(Track t)
+        {
+            // Tile ids allow letters, digits, '.' and '_' only, at most 64 characters.
+            var sb = new System.Text.StringBuilder("mix_");
+            foreach (var c in t.VideoId ?? "")
+                sb.Append(char.IsLetterOrDigit(c) && c < 128 ? c : '_');
+            var id = sb.ToString();
+            return id.Length > 64 ? id.Substring(0, 64) : id;
+        }
+
+        public static string Arguments(Track t)
+        {
+            var o = new JsonObject();
+            o["v"] = JsonValue.CreateStringValue(t.VideoId ?? "");
+            o["t"] = JsonValue.CreateStringValue(t.Title ?? "");
+            o["a"] = JsonValue.CreateStringValue(t.Artist ?? "");
+            o["i"] = JsonValue.CreateStringValue(t.ThumbUrl ?? "");
+            return Prefix + o.Stringify();
+        }
+
+        /// <summary>The song a tile's arguments name, or null when they are not ours.</summary>
+        public static Track Parse(string args)
+        {
+            if (string.IsNullOrEmpty(args) || !args.StartsWith(Prefix, StringComparison.Ordinal)) return null;
+            JsonObject o;
+            if (!JsonObject.TryParse(args.Substring(Prefix.Length), out o)) return null;
+            var t = new Track { VideoId = o.Str("v"), Title = o.Str("t"), Artist = o.Str("a"), ThumbUrl = o.Str("i") };
+            return string.IsNullOrEmpty(t.VideoId) ? null : t;
         }
     }
 

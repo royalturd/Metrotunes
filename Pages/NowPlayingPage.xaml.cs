@@ -131,15 +131,15 @@ namespace MetroTunes
             RatePanel.Visibility = Ui.Show(signedIn && t != null);
             PaintRating();
 
-            PlayButton.Content = p.IsPlaying ? "" : "";
+            PlayIcon.Visibility = Ui.Show(!p.IsPlaying);
+            PauseIcon.Visibility = Ui.Show(p.IsPlaying);
             NextButton.IsEnabled = p.Index + 1 < p.Queue.Count || p.Repeat;
-            var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
-            var white = (Brush)Application.Current.Resources["WhiteBrush"];
-            ShuffleToggle.Foreground = p.Shuffle ? accent : white;
-            RepeatToggle.Foreground = p.Repeat ? accent : white;
-            BlurToggle.Foreground = Backdrop.Blur ? accent : white;
-            ScreensaverToggle.Foreground = Screensaver.Enabled ? accent : white;
-            LockArtToggle.Foreground = LockScreenArt.Enabled ? accent : white;
+            // MixRadio's side toggles fill with the accent when on.
+            ShuffleToggle.IsChecked = p.Shuffle;
+            RepeatToggle.IsChecked = p.Repeat;
+            BlurToggle.IsChecked = Backdrop.Blur;
+            ScreensaverToggle.IsChecked = Screensaver.Enabled;
+            LockArtToggle.IsChecked = LockScreenArt.Enabled;
 
             UpdateQueue();
             UpdatePosition();
@@ -162,6 +162,9 @@ namespace MetroTunes
         {
             AboutArtist.Text = t == null ? "" : Ui.Upper(t.Artist);
             MoreFromArtist.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.ArtistId));
+            ArtistMenu.IsEnabled = MoreFromArtist.Visibility == Visibility.Visible;
+            RefreshMenu.IsEnabled = t != null;
+            PinMenu.IsEnabled = t != null && !string.IsNullOrEmpty(t.VideoId);
             AlbumLink.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.AlbumId));
             AlbumName.Text = t == null ? "" : (t.Album ?? "");
             AboutEmpty.Visibility = Ui.Show(MoreFromArtist.Visibility == Visibility.Collapsed
@@ -183,27 +186,61 @@ namespace MetroTunes
                 new Item { Kind = ItemKind.Album, Id = t.AlbumId, Title = t.Album, Subtitle = t.Artist, ThumbUrl = t.ThumbUrl });
         }
 
+        // ---------------------------------------------------------------- app bar
+
+        /// <summary>"refresh mix": a new radio from the song playing now.</summary>
+        private void RefreshMix_Click(object sender, RoutedEventArgs e)
+        {
+            var t = Player.Instance.Current;
+            if (t != null) Player.Instance.PlayRadio(t);
+        }
+
+        /// <summary>"pin to start": a Start tile that plays this song's radio (see App.OnLaunched).</summary>
+        private async void Pin_Click(object sender, RoutedEventArgs e)
+        {
+            var t = Player.Instance.Current;
+            if (t == null || string.IsNullOrEmpty(t.VideoId)) return;
+            try
+            {
+                var tile = new Windows.UI.StartScreen.SecondaryTile(
+                    PinnedMix.TileId(t), Ui.Lower(t.Title), PinnedMix.Arguments(t),
+                    new Uri("ms-appx:///Assets/Square150x150Logo.png"), Windows.UI.StartScreen.TileSize.Default);
+                tile.VisualElements.ShowNameOnSquare150x150Logo = true;
+                await tile.RequestCreateAsync();
+            }
+            catch (Exception ex) { Debug.WriteLine("pin: " + ex.Message); }
+        }
+
         // ---------------------------------------------------------------- transport
 
         private void Prev_Click(object sender, RoutedEventArgs e) => Player.Instance.Previous();
         private void Play_Click(object sender, RoutedEventArgs e) => Player.Instance.Toggle();
         private void Next_Click(object sender, RoutedEventArgs e) => Player.Instance.Next();
-        private void Shuffle_Click(object sender, RoutedEventArgs e) => Player.Instance.Shuffle = !Player.Instance.Shuffle;
-        private void Repeat_Click(object sender, RoutedEventArgs e) => Player.Instance.Repeat = !Player.Instance.Repeat;
+        private void Shuffle_Click(object sender, RoutedEventArgs e)
+        {
+            Player.Instance.Shuffle = !Player.Instance.Shuffle;
+            ShuffleToggle.IsChecked = Player.Instance.Shuffle;
+        }
+
+        private void Repeat_Click(object sender, RoutedEventArgs e)
+        {
+            Player.Instance.Repeat = !Player.Instance.Repeat;
+            RepeatToggle.IsChecked = Player.Instance.Repeat;
+        }
 
         private void Blur_Click(object sender, RoutedEventArgs e)
         {
             Backdrop.Blur = !Backdrop.Blur;
             var t = Player.Instance.Current;
             Backdrop.Apply(BackArt, t?.ThumbUrl, 720);
-            BlurToggle.Foreground = (Brush)Application.Current.Resources[Backdrop.Blur ? "MixAccentBrush" : "WhiteBrush"];
+            BlurToggle.IsChecked = Backdrop.Blur;
         }
 
         private bool _heldScreensaver; // a hold also ends in a Click; that one must not toggle
 
         private void Screensaver_Click(object sender, RoutedEventArgs e)
         {
-            if (_heldScreensaver) { _heldScreensaver = false; return; }
+            if (_heldScreensaver) { _heldScreensaver = false; PaintScreensaver(); return; }
             Screensaver.Enabled = !Screensaver.Enabled;
             PaintScreensaver();
         }
@@ -219,15 +256,11 @@ namespace MetroTunes
         private void LockArt_Click(object sender, RoutedEventArgs e)
         {
             LockScreenArt.Enabled = !LockScreenArt.Enabled;
-            LockArtToggle.Foreground =
-                (Brush)Application.Current.Resources[LockScreenArt.Enabled ? "MixAccentBrush" : "WhiteBrush"];
+            LockArtToggle.IsChecked = LockScreenArt.Enabled;
         }
 
-        private void PaintScreensaver()
-        {
-            ScreensaverToggle.Foreground =
-                (Brush)Application.Current.Resources[Screensaver.Enabled ? "MixAccentBrush" : "WhiteBrush"];
-        }
+        // A ToggleButton flips itself on every click; always put it back to the real setting.
+        private void PaintScreensaver() => ScreensaverToggle.IsChecked = Screensaver.Enabled;
 
         // ---------------------------------------------------------------- queue
 
@@ -274,10 +307,14 @@ namespace MetroTunes
             var t = Player.Instance.Current;
             string r = null;
             if (t != null) Ratings.TryGetValue(t.VideoId, out r);
+            // updowncontrol.xaml states: the chosen thumb's circle fills with the accent at full
+            // opacity; otherwise it is black at 0.2.
             var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
-            var white = (Brush)Application.Current.Resources["WhiteBrush"];
-            LikeButton.Foreground = r == "like" ? accent : white;
-            DislikeButton.Foreground = r == "dislike" ? accent : white;
+            var black = (Brush)Application.Current.Resources["BlackBrush"];
+            LikeFill.Fill = r == "like" ? accent : black;
+            LikeFill.Opacity = r == "like" ? 1 : 0.2;
+            DislikeFill.Fill = r == "dislike" ? accent : black;
+            DislikeFill.Opacity = r == "dislike" ? 1 : 0.2;
         }
 
         private void Like_Click(object sender, RoutedEventArgs e) => Rate("like");

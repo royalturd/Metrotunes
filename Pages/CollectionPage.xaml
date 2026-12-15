@@ -46,15 +46,6 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Page.BottomAppBar>
-        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
-            <AppBarButton x:Name="NowPlayingBarButton" Label="now playing" Click="NowPlayingBar_Click">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE768;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-        </CommandBar>
-    </Page.BottomAppBar>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -62,7 +53,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="TitleBar" Style="{StaticResource TitleBarText}" />
+        <local:TopBar x:Name="Bar" />
 
         <Pivot x:Name="Hub" Grid.Row="1" HeaderTemplate="{StaticResource PivotHeader}">
             <PivotItem x:Name="TracksItem" Header="songs">

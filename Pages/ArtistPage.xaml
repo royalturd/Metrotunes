@@ -68,15 +68,6 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Page.BottomAppBar>
-        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
-            <AppBarButton x:Name="NowPlayingBarButton" Label="now playing" Click="NowPlayingBar_Click">
-                <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE768;" />
-                </AppBarButton.Icon>
-            </AppBarButton>
-        </CommandBar>
-    </Page.BottomAppBar>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -87,8 +78,9 @@
         <!-- Artist picture behind everything at 0.3 -->
         <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
 
-        <!-- Artist name as the page title (WP8 72 px title text) -->
-        <TextBlock x:Name="NameTitle" Style="{StaticResource TitleText}" TextWrapping="NoWrap" Margin="15,12,12,0" />
+        <!-- MixRadio puts the artist name, in capitals, only in the title bar (storeartistdrilldown.xaml:
+             TitleBar.Text = MoreInfo.ArtistName); the pivot starts under it. -->
+        <local:TopBar x:Name="Bar" />
 
         <ProgressBar x:Name="Progress" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
         <StackPanel x:Name="ErrorPanel" Grid.Row="1" Margin="18,12,12,0" Visibility="Collapsed">

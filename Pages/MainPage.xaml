@@ -104,16 +104,23 @@
         </DataTemplate>
     </Page.Resources>
 
+    <!-- MixRadio's HomeApplicationBar (mainpage.xaml:34): account and help buttons, opacity 0.7.
+         Its only menu item was "debug"; ours carries blur background and sign out. -->
     <Page.BottomAppBar>
-        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
-            <AppBarButton x:Name="NowPlayingBarButton" Label="now playing" Click="NowPlayingBar_Click">
+        <CommandBar ClosedDisplayMode="Compact" Background="{StaticResource AppBarBrush}">
+            <AppBarButton Label="account" Click="SignIn_Click">
                 <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE768;" />
+                    <FontIcon Glyph="&#xE713;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="help" Click="Help_Click">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE897;" />
                 </AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
-                <AppBarButton Label="account" Click="SignIn_Click" />
                 <AppBarToggleButton x:Name="BlurMenu" Label="blur background" Click="BlurMenu_Click" />
+                <AppBarButton x:Name="SignOutMenu" Label="sign out" Click="SignOut_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>

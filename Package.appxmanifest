@@ -6,7 +6,7 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   IgnorableNamespaces="uap mp uap3">
 
-  <Identity Name="royalturd.MetroTunes" Publisher="CN=MetroHub" Version="0.1.5.0" />
+  <Identity Name="royalturd.MetroTunes" Publisher="CN=MetroHub" Version="0.1.9.0" />
 
   <mp:PhoneIdentity PhoneProductId="8f2a6c41-3d9e-4b7a-a51c-6e0d2f9b3c74" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 

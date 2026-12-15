@@ -30,9 +30,8 @@ namespace MetroTunes
         {
             base.OnNavigatedTo(e);
             _item = e.Parameter as Item;
-            NowPlayingBarButton.IsEnabled = Player.Instance.Current != null;
             if (_item == null) return;
-            NameTitle.Text = Ui.Lower(_item.Title);
+            Bar.Text = _item.Title;
             Backdrop.Apply(BackArt, _item.ThumbUrl, 480);
             ArtistArt.Source = Ui.Bitmap(_item.ThumbUrl, 320);
             var ignored = LoadAsync();
@@ -49,7 +48,7 @@ namespace MetroTunes
                 if (info.TopSongs == null) info.TopSongs = new List<Track>();
                 _info = info;
 
-                if (!string.IsNullOrEmpty(info.Name)) NameTitle.Text = Ui.Lower(info.Name);
+                if (!string.IsNullOrEmpty(info.Name)) Bar.Text = info.Name;
                 if (!string.IsNullOrEmpty(info.ThumbUrl))
                 {
                     Backdrop.Apply(BackArt, info.ThumbUrl, 720);
@@ -151,11 +150,6 @@ namespace MetroTunes
         private void Shuffle_Click(object sender, RoutedEventArgs e)
         {
             if (_info != null && _info.TopSongs.Count > 0) Player.Instance.Play(_info.TopSongs, 0, true);
-        }
-
-        private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
-        {
-            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
         }
     }
 }

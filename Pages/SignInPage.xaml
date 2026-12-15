@@ -2,6 +2,7 @@
     x:Class="MetroTunes.SignInPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
     Background="Black">
 
     <Grid>
@@ -11,7 +12,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="ACCOUNT" Style="{StaticResource TitleBarText}" />
+        <local:TopBar Text="account" />
         <TextBlock x:Name="Heading" Grid.Row="1" Text="sign in" Style="{StaticResource TitleText}" Margin="18,-8,12,12" />
         <ProgressBar x:Name="Busy" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
 
