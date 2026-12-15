@@ -41,6 +41,20 @@ namespace MetroTunes
             };
         }
 
+        /// <summary>Home hub: the bar shows only while a song plays, and its home button is dimmed.</summary>
+        public bool IsHome
+        {
+            get { return _isHome; }
+            set
+            {
+                _isHome = value;
+                HomeButton.IsEnabled = !value;
+                HomeButton.Opacity = value ? 0.35 : 1;
+                UpdateCounter();
+            }
+        }
+        private bool _isHome;
+
         public string Text
         {
             get { return (string)GetValue(TextProperty); }
@@ -71,6 +85,7 @@ namespace MetroTunes
             {
                 // HideCounter: no counter, title runs to the edge.
                 CounterButton.Visibility = Visibility.Collapsed;
+                if (_isHome) Visibility = Visibility.Collapsed;
                 TitleText.Margin = new Thickness(9, 0, 9, 0);
                 return;
             }
@@ -81,6 +96,7 @@ namespace MetroTunes
                 : (int)pos.TotalMinutes + ":";
             Secs.Text = pos.Seconds.ToString("00");
             CounterButton.Visibility = Visibility.Visible;
+            Visibility = Visibility.Visible;
             // UpdatePlayPosition: the title may run 60 px under the counter.
             TitleText.Margin = new Thickness(9, 0, -45, 0);
 

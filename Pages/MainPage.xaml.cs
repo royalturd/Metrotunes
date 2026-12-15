@@ -96,6 +96,8 @@ namespace MetroTunes
             });
         }
 
+        private DataTemplate _titleTemplate;
+
         private void UpdatePlayer()
         {
             var t = Player.Instance.Current;
@@ -110,6 +112,11 @@ namespace MetroTunes
                 NowName.Visibility = Ui.Show(Ui.Img(t.ThumbUrl) == null);
                 LoadRecentTiles();
             }
+
+            // While a song plays the top bar shows (TopBar.IsHome) and the big title gives way to it.
+            if (_titleTemplate == null) _titleTemplate = Hub.TitleTemplate;
+            var title = has ? (DataTemplate)Resources["NoTitle"] : _titleTemplate;
+            if (Hub.TitleTemplate != title) Hub.TitleTemplate = title;
 
             PlayMeBig.Visibility = Ui.Show(!has);
             NowShade.Visibility = Ui.Show(has);

@@ -13,6 +13,7 @@
     -->
 
     <Page.Resources>
+        <DataTemplate x:Key="NoTitle"><Grid Height="0" /></DataTemplate>
         <!-- Mix tile: art with a 45 px accent strip carrying the name (WP8 207 px, 18 px gap) -->
         <DataTemplate x:Key="MixTile" x:DataType="core:Item">
             <Grid Width="155" Height="155" Margin="0,0,13.5,13.5" Background="{StaticResource MixAccentBrush}">
@@ -126,11 +127,20 @@
     </Page.BottomAppBar>
 
     <Grid>
-        <!-- Hub background: current track art under a black 0.3 veil -->
-        <Image x:Name="BackArt" Stretch="UniformToFill" IsHitTestVisible="False" />
-        <Rectangle Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <Pivot x:Name="Hub" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
+        <!-- Hub background: current track art under a black 0.3 veil -->
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Rectangle Grid.RowSpan="2" Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
+
+        <!-- Not in MixRadio (its hub had no title bar): the top bar with the play time, only while a
+             song plays. The big pivot title gives way to it then (see UpdatePlayer). -->
+        <local:TopBar x:Name="Bar" Text="metrotunes" IsHome="True" Visibility="Collapsed" />
+
+        <Pivot x:Name="Hub" Grid.Row="1" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
                SelectionChanged="Hub_SelectionChanged">
             <!-- 126 px title band (WP8 168 px) -->
             <Pivot.TitleTemplate>
