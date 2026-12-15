@@ -62,6 +62,13 @@ namespace MetroTunes.Core
 
     public enum SearchFilter { All, Songs, Albums, Artists, Playlists }
 
+    /// <summary>Plain (untimed) lyrics and their credit line, e.g. "Source: LyricFind".</summary>
+    public sealed class Lyrics
+    {
+        public string Text { get; set; }
+        public string Source { get; set; }
+    }
+
     /// <summary>Google OAuth device-code ("enter this code on a TV") sign-in.</summary>
     public sealed class DeviceCode
     {

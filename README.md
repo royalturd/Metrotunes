@@ -13,6 +13,32 @@ Runs on the phone by itself, with no PC needed. Built for the Lumia 950 (ARM, bu
 - MixRadio layout, transitions and tile press
 - Blur background option
 - Live tile showing the song playing
+- Top bar with the play time on every page, tap it to open now playing
+- Lyrics on now playing, on/off from the menu
+- Zune HD style screensaver, with a timeout setting
+- Album art on the lock screen
+- Audio settings: high or low quality on Wi-Fi and on mobile data
+- Pin a song's mix to Start
+
+## Mockups
+
+The design mockups each screen was built from (MixRadio's layout, scaled for Windows 10 Mobile).
+
+| Now playing | Home while playing |
+| --- | --- |
+| ![Now playing](docs/mockups/now-playing.png) | ![Home while playing](docs/mockups/home-playing.png) |
+
+| Top bar with play time | Home top bar |
+| --- | --- |
+| ![Top bar](docs/mockups/top-bar.png) | ![Home top bar](docs/mockups/home-top-bar.png) |
+
+| Bottom bar and menus | Lyrics and audio settings |
+| --- | --- |
+| ![Bottom bar](docs/mockups/bottom-bar.png) | ![Lyrics and audio settings](docs/mockups/lyrics-audio-settings.png) |
+
+| Screensaver | Screensaver timeout |
+| --- | --- |
+| ![Screensaver](docs/mockups/screensaver.png) | ![Screensaver timeout](docs/mockups/screensaver-timeout.png) |
 
 ## Build and install
 
@@ -34,8 +60,9 @@ secret, and enter the code shown at google.com/device.
 
 - [ ] Artist bio on the artist "about" page
 - [ ] Offline mixes / downloads
-- [ ] Lyrics
+- [x] Lyrics
 - [ ] Create-mix tile (pick artists to build a mix)
+- [x] Audio settings page
 - [ ] Settings page (blur, live tile on/off, account)
 
 Not affiliated with Google, YouTube, Nokia or MixRadio. For personal use.

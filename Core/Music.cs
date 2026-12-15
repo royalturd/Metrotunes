@@ -178,6 +178,40 @@ namespace MetroTunes.Core
             return MusicParser.ParseWatchPlaylist(reply);
         }
 
+        /// <summary>
+        /// Plain lyrics for a song, or null when YouTube Music has none (as ytmusicapi
+        /// get_watch_playlist + get_lyrics: the "next" reply's lyrics tab names an MPLY browseId,
+        /// whose browse reply holds a musicDescriptionShelfRenderer).
+        /// </summary>
+        public static async Task<Lyrics> LyricsAsync(string videoId)
+        {
+            if (!MusicParser.IsVideoId(videoId)) throw new ArgumentException("Invalid video id", nameof(videoId));
+            var body = Body("videoId", videoId);
+            body["isAudioOnly"] = JsonValue.CreateBooleanValue(true);
+            var next = await PostAsync("next", body, null, true);
+
+            string browseId = null;
+            var tabs = next.Arr("contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
+                                "watchNextTabbedResultsRenderer", "tabs");
+            foreach (var tab in tabs)
+            {
+                var id = tab.Str("tabRenderer", "endpoint", "browseEndpoint", "browseId");
+                if (id != null && id.StartsWith("MPLY", StringComparison.Ordinal)) { browseId = id; break; }
+            }
+            if (browseId == null) return null;
+
+            var reply = await PostAsync("browse", Body("browseId", browseId), null, true);
+            foreach (var section in reply.Arr("contents", "sectionListRenderer", "contents"))
+            {
+                var shelf = section.Obj("musicDescriptionShelfRenderer");
+                if (shelf == null) continue;
+                var text = shelf.Runs("description");
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                return new Lyrics { Text = text.Replace("\r\n", "\n").Trim(), Source = shelf.Runs("footer") };
+            }
+            return null;
+        }
+
         /// <summary>Optional: charts for the user's region (browse FEmusic_charts).</summary>
         public static async Task<List<Shelf>> ChartsAsync()
         {

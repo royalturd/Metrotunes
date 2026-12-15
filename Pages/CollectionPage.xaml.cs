@@ -44,8 +44,7 @@ namespace MetroTunes
             var item = _args.Item;
             if (item == null) return;
 
-            TitleBar.Text = Ui.Upper(item.Title);
-            NowPlayingBarButton.IsEnabled = Player.Instance.Current != null;
+            Bar.Text = item.Title;
             TracksItem.Header = item.Kind == ItemKind.Album ? "album" : (item.Id == LikedId && _args.FromLibrary ? "liked" : "playlist");
             NameText.Text = item.Title ?? "";
             SubText.Text = item.Subtitle ?? "";
@@ -78,7 +77,7 @@ namespace MetroTunes
                 if (!string.IsNullOrEmpty(_collection.Title))
                 {
                     NameText.Text = _collection.Title;
-                    TitleBar.Text = Ui.Upper(_collection.Title);
+                    Bar.Text = _collection.Title;
                 }
                 if (!string.IsNullOrEmpty(_collection.Subtitle)) SubText.Text = _collection.Subtitle;
                 if (!string.IsNullOrEmpty(_collection.ThumbUrl)) Art.Source = Ui.Bitmap(_collection.ThumbUrl, 400);
@@ -126,11 +125,6 @@ namespace MetroTunes
         }
 
         private void Artist_Click(object sender, ItemClickEventArgs e) => Ui.Open(Frame, e.ClickedItem as Item);
-
-        private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
-        {
-            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
-        }
 
         private void Retry_Click(object sender, RoutedEventArgs e)
         {

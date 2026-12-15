@@ -69,6 +69,26 @@ namespace MetroTunes
             return true;
         }
 
+        /// <summary>
+        /// The title bar's home button: back to the hub in one step (MixRadio navigated to
+        /// MainPage). Pages between here and the hub are dropped from the back stack first.
+        /// </summary>
+        public static void Home()
+        {
+            var f = Frame;
+            if (f == null || _busy || f.Content is MainPage) return;
+            int hub = -1;
+            for (int i = 0; i < f.BackStack.Count; i++)
+                if (f.BackStack[i].SourcePageType == typeof(MainPage)) hub = i;
+            if (hub < 0)
+            {
+                Go(typeof(MainPage));
+                return;
+            }
+            while (f.BackStack.Count > hub + 1) f.BackStack.RemoveAt(f.BackStack.Count - 1);
+            Back();
+        }
+
         private static void Done() => _busy = false;
 
         private static void Play(UIElement el, Anim kind, Action done)

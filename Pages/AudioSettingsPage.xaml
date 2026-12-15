@@ -1,0 +1,37 @@
+<Page
+    x:Class="MetroTunes.AudioSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
+    Background="Black">
+
+    <!-- MixRadio's audio settings (pages\settings\audiosettings.xaml): SETTINGS title bar, body text,
+         then "high quality over Wi-Fi" and "over mobile data" switches with a data warning. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <local:TopBar Text="settings" />
+        <TextBlock Grid.Row="1" Text="audio" Style="{StaticResource TitleText}" Margin="18,-8,12,12" />
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden">
+            <StackPanel Margin="18,0,18,24">
+                <TextBlock Style="{StaticResource NormalText}" Foreground="White" Opacity="0.7" Margin="0"
+                           TextWrapping="Wrap" TextTrimming="None"
+                           Text="high quality streams sound better but use more data. high quality is about 128 kbps, low about 48 kbps." />
+
+                <ToggleSwitch x:Name="WifiSwitch" Header="high quality on wi-fi" OnContent="on" OffContent="off"
+                              Margin="0,22,0,0" Toggled="Wifi_Toggled" />
+                <ToggleSwitch x:Name="CellSwitch" Header="high quality on mobile data" OnContent="on" OffContent="off"
+                              Margin="0,12,0,0" Toggled="Cell_Toggled" />
+
+                <TextBlock Style="{StaticResource NormalText}" Foreground="White" Opacity="0.7" Margin="0,18,0,0"
+                           TextWrapping="Wrap" TextTrimming="None"
+                           Text="when a switch is off, songs stream in low quality on that connection. the change applies from the next song." />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -51,6 +51,7 @@ namespace MetroTunes
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
             _shownId = null; // also re-applies the backdrop if blur was toggled elsewhere
             BlurMenu.IsChecked = Backdrop.Blur;
+            SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
             UpdatePlayer();
             LoadRecentTiles();
             RecentSearches.ItemsSource = Recent.Searches();
@@ -95,6 +96,8 @@ namespace MetroTunes
             });
         }
 
+        private DataTemplate _titleTemplate;
+
         private void UpdatePlayer()
         {
             var t = Player.Instance.Current;
@@ -110,6 +113,11 @@ namespace MetroTunes
                 LoadRecentTiles();
             }
 
+            // While a song plays the top bar shows (TopBar.IsHome) and the big title gives way to it.
+            if (_titleTemplate == null) _titleTemplate = Hub.TitleTemplate;
+            var title = has ? (DataTemplate)Resources["NoTitle"] : _titleTemplate;
+            if (Hub.TitleTemplate != title) Hub.TitleTemplate = title;
+
             PlayMeBig.Visibility = Ui.Show(!has);
             NowShade.Visibility = Ui.Show(has);
             NowCounter.Visibility = Ui.Show(has);
@@ -117,7 +125,6 @@ namespace MetroTunes
             PlayMeSmall.Visibility = Ui.Show(has);
             SearchTile.Visibility = Ui.Show(!has);
             RecentlyPlayedLink.Visibility = Ui.Show(has);
-            NowPlayingBarButton.IsEnabled = has;
 
             UpdateTime();
             UpdateTimer();
@@ -158,10 +165,6 @@ namespace MetroTunes
             else PlayMe_Click(sender, e);
         }
 
-        private void NowPlayingBar_Click(object sender, RoutedEventArgs e)
-        {
-            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
-        }
 
         private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(NowPlayingPage), "queue");
 
@@ -222,7 +225,8 @@ namespace MetroTunes
             b.Tag = t;
             art.Source = t == null ? null : Ui.Bitmap(t.ThumbUrl, 150);
             name.Text = t == null ? "" : Ui.Lower(t.Title);
-            band.Visibility = Ui.Show(t != null);
+            // MixRadio's recent tile: art only; the name shows only when there is no art.
+            band.Visibility = Ui.Show(t != null && Ui.Img(t.ThumbUrl) == null);
         }
 
         private void Recent_Click(object sender, RoutedEventArgs e)
@@ -395,6 +399,20 @@ namespace MetroTunes
 
         private void SignIn_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SignInPage));
 
+        /// <summary>No help pages of our own: open the project page.</summary>
+        private async void Help_Click(object sender, RoutedEventArgs e)
+        {
+            try { await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/royalturd/Metrotunes")); }
+            catch (Exception ex) { Debug.WriteLine("help: " + ex.Message); }
+        }
+
+        private async void SignOut_Click(object sender, RoutedEventArgs e)
+        {
+            SignOutMenu.Visibility = Visibility.Collapsed;
+            try { await Google.SignOutAsync(); }
+            catch (Exception ex) { Debug.WriteLine("sign out: " + ex.Message); }
+            SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
+        }
         private void BlurMenu_Click(object sender, RoutedEventArgs e)
         {
             Backdrop.Blur = BlurMenu.IsChecked == true;

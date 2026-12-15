@@ -34,6 +34,7 @@
         <FontFamily x:Key="FontLight">Segoe WP Light, Segoe UI Light</FontFamily>
         <FontFamily x:Key="FontSemiLight">Segoe WP SemiLight, Segoe UI Semilight</FontFamily>
         <FontFamily x:Key="FontSemiBold">Segoe WP Semibold, Segoe UI Semibold</FontFamily>
+        <FontFamily x:Key="FontBold">Segoe WP Bold, Segoe UI Bold</FontFamily>
         <FontFamily x:Key="FontBlack">Segoe WP Black, Segoe UI Black</FontFamily>
         <FontFamily x:Key="FontGlyph">Segoe MDL2 Assets</FontFamily>
 
@@ -63,8 +64,18 @@
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeLarge}" />
         </Style>
+        <!-- MixRadio theme.xaml: NormalSubtleText, NormalBoldText, MediumText -->
+        <Style x:Key="NormalSubtleText" TargetType="TextBlock" BasedOn="{StaticResource SubtleText}" />
+        <Style x:Key="NormalBoldText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
+            <Setter Property="FontFamily" Value="{StaticResource FontBold}" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style x:Key="MediumText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeMedium}" />
+        </Style>
+        <!-- MixRadio LargeBoldText is Segoe WP Bold (theme.xaml:137) -->
         <Style x:Key="LargeBoldText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
-            <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontBold}" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeLarge}" />
         </Style>
@@ -72,8 +83,9 @@
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeExtraLarge}" />
         </Style>
+        <!-- MixRadio TitleText is SemiLight 72 (theme.xaml:156) -->
         <Style x:Key="TitleText" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource FontLight}" />
+            <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeHuge}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
@@ -233,6 +245,175 @@
                                               Foreground="{TemplateBinding Foreground}"
                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            MixRadio player transport button (theme.xaml:944 PlayerButtonStyle 120x82 and the
+            Player*ButtonTemplate family at :966-1330): an 82 px cell with a 58 px circle inset 12,
+            black 0.2 fill, 3 px white ring, accent fill while pressed, 0.5 opacity when disabled.
+            The icon is the button content. Scaled x0.75.
+        -->
+        <Style x:Key="PlayerButton" TargetType="Button">
+            <Setter Property="Width" Value="90" />
+            <Setter Property="Height" Value="61.5" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="OuterGrid" Width="61.5" Height="61.5" HorizontalAlignment="Center"
+                              Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="Press" />
+                            </Grid.RenderTransform>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver" />
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Border" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0" />
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="OuterGrid" Storyboard.TargetProperty="Opacity"
+                                                             To="0.5" Duration="0:0:0.25" />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Ellipse Margin="9" Fill="Black" Opacity="0.2" />
+                            <Border x:Name="Border" Margin="9" BorderBrush="White" BorderThickness="2.25" CornerRadius="21.75" />
+                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            MixRadio player side toggle (theme.xaml:951 PlayerToggleButtonStyle 72x72 and
+            PlayerShuffleButtonTemplate :1486 / PlayerRepeatButtonTemplate :1604): 48 px circle inset 12,
+            black 0.2 fill, 3 px white ring, accent fill when checked or pressed. Scaled x0.75.
+        -->
+        <Style x:Key="PlayerToggle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="54" />
+            <Setter Property="Height" Value="54" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontFamily" Value="{StaticResource FontGlyph}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid x:Name="RootGrid" Background="Transparent" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform x:Name="Press" />
+                            </Grid.RenderTransform>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver" />
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderPressed" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0" />
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Checked">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderChecked" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPointerOver">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderChecked" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedPressed">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderPressed" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0" />
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="CheckedDisabled">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderChecked" Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource MixAccentBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <DoubleAnimation Storyboard.TargetName="RootGrid" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Ellipse Margin="9" Fill="Black" Opacity="0.2" />
+                            <Border x:Name="BorderChecked" Margin="9" CornerRadius="18" />
+                            <Border x:Name="BorderPressed" Margin="9" BorderBrush="White" BorderThickness="2.25" CornerRadius="18" />
+                            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            MixRadio thumbs up / down button (uicontrols\updowncontrol.xaml:20): 12 px padding around a
+            44 px circle. The circle, ring and thumb are drawn in the content. Scaled x0.75.
+        -->
+        <Style x:Key="UpDownButton" TargetType="Button">
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="9" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="Press" />
+                            </Border.RenderTransform>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver" />
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.96" Duration="0" />
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.96" Duration="0" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Content" Storyboard.TargetProperty="Opacity"
+                                                             To="0.5" Duration="0:0:0.25" />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter x:Name="Content" Content="{TemplateBinding Content}" />
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>

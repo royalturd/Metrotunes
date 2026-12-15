@@ -6,18 +6,23 @@
     Background="Black">
 
     <Page.Resources>
-        <!-- Queue row: play marker on the current track, big title, artist (WP8 108 px) -->
+        <!-- Queue row (datatemplates.xaml:2474 QueueItemTemplate): 108 px row, 11 px column with the
+             play marker (CurrentPlayItemIconStyle 11x17 at top 22), ExtraLargeText title and subtle artist,
+             both with MixRadio's default 12 px text margin. Scaled x0.75. -->
         <DataTemplate x:Key="QueueRow" x:DataType="local:QueueRow">
             <Grid Height="81">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="8.25" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE768;" FontFamily="{StaticResource FontGlyph}" FontSize="12" Foreground="White"
-                           Margin="0,15,0,0" Visibility="{x:Bind Marker, Mode=OneWay}" />
+                <Path Width="8.25" Height="12.75" Margin="0,16.5,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                      Stretch="Fill" Fill="White" Visibility="{x:Bind Marker, Mode=OneWay}"
+                      Data="F1 M 18.5763,14.0899L 18.5763,30.1672L 29.1749,22.0925L 18.5763,14.0899 Z " />
                 <StackPanel Grid.Column="1">
-                    <TextBlock Text="{x:Bind Track.Title}" Style="{StaticResource ExtraLargeText}" Foreground="White" />
-                    <TextBlock Text="{x:Bind Track.Artist}" Style="{StaticResource SubtleText}" Margin="0,-5,0,0" />
+                    <TextBlock Text="{x:Bind Track.Title}" Style="{StaticResource ExtraLargeText}" Foreground="White"
+                               Margin="9,0,0,0" />
+                    <TextBlock Text="{x:Bind Track.Artist}" Style="{StaticResource SubtleText}" Foreground="White"
+                               Margin="9,-4.5,0,0" />
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -26,6 +31,20 @@
             <Grid Height="0" />
         </DataTemplate>
     </Page.Resources>
+
+    <!-- MixRadio's player app bar (PlayerViewModel.cs:812-879): minimized, menu only. -->
+    <Page.BottomAppBar>
+        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
+            <CommandBar.SecondaryCommands>
+                <AppBarButton x:Name="LyricsMenu" Label="hide lyrics" Click="Lyrics_Click" />
+                <AppBarButton x:Name="RefreshMenu" Label="refresh mix" Click="RefreshMix_Click" />
+                <AppBarButton x:Name="PinMenu" Label="pin to start" Click="Pin_Click" />
+                <AppBarButton x:Name="ArtistMenu" Label="more from this artist" Click="MoreFromArtist_Click" />
+                <AppBarButton x:Name="DelayMenu" Label="screensaver after: 30 sec" Click="Delay_Click" />
+                <AppBarButton Label="audio settings" Click="AudioSettings_Click" />
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+    </Page.BottomAppBar>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -46,51 +65,92 @@
                SelectionChanged="Hub_SelectionChanged">
             <!-- now playing -->
             <PivotItem Margin="0">
+                <!-- player.xaml:243-414 -->
                 <Grid>
-                    <Grid VerticalAlignment="Bottom" Margin="18,0,9,2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="146" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <!-- outer margin 12,0,12,2 + inner 12,0,12,3 (WP8) -->
+                    <StackPanel Margin="18,0,18,3.75" VerticalAlignment="Bottom" Orientation="Horizontal">
                         <!-- 146 px art (WP8 194 px) -->
-                        <Grid Width="146" Height="146" Background="{StaticResource MixAccentBrush}">
+                        <Grid Width="145.5" Height="145.5" Background="{StaticResource MixAccentBrush}">
                             <Image Source="ms-appx:///Assets/mr/DefaultArtwork300.png" Stretch="UniformToFill" />
                             <Image x:Name="Art" Stretch="UniformToFill" />
                         </Grid>
-                        <Grid Grid.Column="1">
-                            <StackPanel VerticalAlignment="Top" Margin="9,6,0,0">
+                        <Grid>
+                            <StackPanel VerticalAlignment="Top">
+                                <!-- WP8 MaxWidth 226, MaxHeight 72, LineHeight 36, margin 12,8,0,0 -->
                                 <TextBlock x:Name="SongTitle" Style="{StaticResource LargeBoldText}" Foreground="White"
-                                           TextWrapping="Wrap" MaxHeight="54" MaxWidth="170" HorizontalAlignment="Left"
-                                           LineHeight="27" LineStackingStrategy="BlockLineHeight" TextTrimming="WordEllipsis" />
+                                           TextWrapping="Wrap" MaxHeight="54" MaxWidth="169.5" HorizontalAlignment="Left"
+                                           Margin="9,6,0,0" LineHeight="27" LineStackingStrategy="BlockLineHeight"
+                                           TextTrimming="WordEllipsis" />
                                 <TextBlock x:Name="SongArtist" Style="{StaticResource NormalText}" Foreground="White"
-                                           MaxWidth="170" HorizontalAlignment="Left" Margin="0,-3,0,0" />
+                                           MaxWidth="169.5" HorizontalAlignment="Left" Margin="9,-3,0,0" />
                                 <TextBlock x:Name="RateStatus" Style="{StaticResource SmallText}" TextWrapping="Wrap"
-                                           Margin="0,4,0,0" Visibility="Collapsed" />
+                                           MaxWidth="169.5" Margin="9,3,0,0" Visibility="Collapsed" />
                             </StackPanel>
-                            <!-- thumbs up / down, 136 px wide (WP8 182 px) -->
-                            <Grid x:Name="RatePanel" Width="136" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                  Margin="0,0,0,-3">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="LikeButton" Style="{StaticResource GlyphButton}" Width="68" Content="&#xE8E1;"
-                                        Click="Like_Click" />
-                                <Button x:Name="DislikeButton" Grid.Column="1" Style="{StaticResource GlyphButton}" Width="68"
-                                        Content="&#xE8E0;" Click="Dislike_Click" />
+                            <!-- thumbs up / down: UpDownControl in a 182 px column, margin 0,0,24,-4 (WP8);
+                                 the dislike button sits 90 px in (updowncontrol.xaml:173) -->
+                            <Grid x:Name="RatePanel" Width="136.5" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                  Margin="0,0,18,-3">
+                                <Button x:Name="LikeButton" Style="{StaticResource UpDownButton}" HorizontalAlignment="Left"
+                                        Click="Like_Click">
+                                    <Viewbox Width="33" Height="33">
+                                        <Canvas Width="44" Height="44">
+                                            <Ellipse x:Name="LikeFill" Width="44" Height="44" Fill="Black" Opacity="0.2" />
+                                            <Path Fill="White" Data="F1 M 22.000,2.472 C 11.232,2.472 2.472,11.232 2.472,22.000 C 2.472,32.769 11.232,41.528 22.000,41.528 C 32.768,41.528 41.528,32.769 41.528,22.000 C 41.528,11.232 32.768,2.472 22.000,2.472 Z M 22.000,44.000 C 9.869,44.000 0.000,34.131 0.000,22.000 C 0.000,9.870 9.869,0.000 22.000,0.000 C 34.131,0.000 44.000,9.870 44.000,22.000 C 44.000,34.131 34.131,44.000 22.000,44.000 Z" />
+                                            <Path Fill="White" Data="M 21.171,9.701 C 21.417,9.538 21.787,9.538 22.281,9.701 C 22.689,9.949 23.020,10.484 23.266,11.305 C 23.513,12.126 23.596,13.068 23.513,14.137 C 23.347,15.371 22.979,16.439 22.403,17.344 C 24.375,17.344 26.306,17.508 28.195,17.835 C 29.019,17.999 29.551,18.329 29.798,18.821 C 30.126,19.727 30.126,20.590 29.798,21.409 C 29.798,21.494 29.758,21.575 29.676,21.659 C 29.510,21.985 29.387,22.274 29.306,22.520 C 30.126,24.328 29.922,25.766 28.688,26.834 C 28.935,27.327 29.019,28.026 28.935,28.929 C 28.853,29.094 28.811,29.259 28.811,29.422 C 28.566,30.736 27.786,31.434 26.469,31.519 C 25.895,31.519 25.279,31.519 24.620,31.519 C 22.897,31.600 21.212,31.600 19.567,31.519 C 19.322,31.434 19.074,31.393 18.829,31.393 C 18.172,31.148 17.596,30.861 17.104,30.531 C 16.201,30.037 15.625,29.340 15.377,28.438 C 15.377,28.271 15.336,28.107 15.254,27.943 C 15.091,26.629 14.967,25.314 14.885,23.997 C 14.801,23.260 14.761,22.438 14.761,21.533 C 14.761,20.548 15.091,19.727 15.747,19.069 C 16.734,17.917 17.926,16.727 19.322,15.496 C 19.979,14.754 20.432,13.685 20.678,12.290 C 20.841,11.800 20.841,11.139 20.678,10.318 C 20.678,10.073 20.841,9.868 21.171,9.701 Z" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
+                                <Button x:Name="DislikeButton" Style="{StaticResource UpDownButton}" HorizontalAlignment="Left"
+                                        Margin="67.5,0,0,0" Click="Dislike_Click">
+                                    <Viewbox Width="33" Height="33">
+                                        <Canvas Width="44" Height="44">
+                                            <Ellipse x:Name="DislikeFill" Width="44" Height="44" Fill="Black" Opacity="0.2" />
+                                            <Path Fill="White" Data="F1 M 22.000,2.472 C 11.232,2.472 2.472,11.232 2.472,22.000 C 2.472,32.769 11.232,41.528 22.000,41.528 C 32.768,41.528 41.528,32.769 41.528,22.000 C 41.528,11.232 32.768,2.472 22.000,2.472 Z M 22.000,44.000 C 9.869,44.000 0.000,34.131 0.000,22.000 C 0.000,9.870 9.869,0.000 22.000,0.000 C 34.131,0.000 44.000,9.870 44.000,22.000 C 44.000,34.131 34.131,44.000 22.000,44.000 Z" />
+                                            <Path Fill="White" Data="M 21.171,33.455 C 21.417,33.618 21.787,33.618 22.281,33.455 C 22.689,33.207 23.020,32.672 23.266,31.852 C 23.513,31.030 23.596,30.088 23.513,29.020 C 23.347,27.785 22.979,26.717 22.403,25.812 C 24.375,25.812 26.306,25.648 28.195,25.321 C 29.019,25.157 29.551,24.827 29.798,24.335 C 30.126,23.430 30.126,22.566 29.798,21.747 C 29.798,21.662 29.758,21.581 29.676,21.497 C 29.510,21.171 29.387,20.882 29.306,20.637 C 30.126,18.828 29.922,17.391 28.688,16.322 C 28.935,15.829 29.019,15.130 28.935,14.228 C 28.853,14.062 28.811,13.897 28.811,13.734 C 28.566,12.420 27.786,11.723 26.469,11.638 C 25.895,11.638 25.279,11.638 24.620,11.638 C 22.897,11.557 21.212,11.557 19.567,11.638 C 19.322,11.723 19.074,11.764 18.829,11.764 C 18.172,12.008 17.596,12.295 17.104,12.625 C 16.201,13.119 15.625,13.816 15.377,14.719 C 15.377,14.885 15.336,15.049 15.254,15.213 C 15.091,16.527 14.967,17.842 14.885,19.159 C 14.801,19.896 14.761,20.718 14.761,21.623 C 14.761,22.608 15.091,23.430 15.747,24.087 C 16.734,25.239 17.926,26.430 19.322,27.660 C 19.979,28.402 20.432,29.472 20.678,30.866 C 20.841,31.356 20.841,32.018 20.678,32.838 C 20.678,33.083 20.841,33.288 21.171,33.455 Z" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
                             </Grid>
                         </Grid>
+                    </StackPanel>
+
+                    <!-- Lyrics (ours, not MixRadio's): plain lyrics from YouTube Music above the song info,
+                         scrolled along with the song; the "…" menu turns them on and off. -->
+                    <Grid x:Name="LyricsPanel" Margin="18,9,63,162" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden">
+                            <TextBlock x:Name="LyricsText" FontFamily="{StaticResource FontNormal}" FontSize="17"
+                                       LineHeight="25" LineStackingStrategy="BlockLineHeight" Foreground="White"
+                                       TextWrapping="Wrap" Margin="0,0,0,48" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="LyricsSource" Grid.Row="1" Style="{StaticResource SmallText}" Foreground="White"
+                                   Opacity="0.5" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
                     </Grid>
 
-                    <!-- sidebar toggles, top right (WP8 72 px) -->
-                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9,14,0,0">
-                        <Button x:Name="ShuffleToggle" Style="{StaticResource GlyphButton}" Content="&#xE8B1;"
-                                Click="Shuffle_Click" />
-                        <Button x:Name="RepeatToggle" Style="{StaticResource GlyphButton}" Content="&#xE8EE;"
-                                Click="Repeat_Click" />
+                    <!-- sidebar toggles, top right, margin 12,19,0,0 (player.xaml:378). Shuffle and repeat
+                         use MixRadio's paths; blur, screensaver and lock-screen art are ours, in the same
+                         circle style. -->
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9,14.25,0,0">
+                        <ToggleButton x:Name="ShuffleToggle" Style="{StaticResource PlayerToggle}" Click="Shuffle_Click">
+                            <Path Width="15" Height="15.75" Stretch="Fill" Fill="White"
+                                  Data="F1 M 20.6069,23.9263C 19.1439,23.9263 17.6916,23.6002 16.3115,23.0431C 19.7315,19.8288 22.0298,15.4356 22.0298,10.9817L 22.0526,6.74558L 25.3333,6.74558L 19.9791,0L 14.5754,6.74558L 17.804,6.74558C 17.804,7.39506 17.808,11.016 17.808,11.0279C 17.808,14.7439 15.7012,18.4097 12.6667,20.8809C 9.63486,18.4097 7.52798,14.7439 7.52798,11.0279C 7.52798,11.016 7.52933,7.39506 7.52933,6.74558L 10.7606,6.74558L 5.35552,0L 0.00133395,6.74558L 3.28212,6.74558L 3.30487,10.9817C 3.30487,15.4356 5.6045,19.8288 9.02315,23.0431C 7.64177,23.6002 6.19078,23.9263 4.72775,23.9263C 4.62066,23.9263 0.10842,23.9104 6.35061e-006,23.9078L 6.35061e-006,27.9789C 0.124474,27.9815 4.65012,28 4.77326,28C 7.50791,28 10.2265,27.1697 12.6667,25.7691C 15.1082,27.1697 17.8268,28 20.5614,28C 20.6846,28 25.2102,27.9815 25.3333,27.9789L 25.3333,23.9078C 25.2262,23.9104 20.7154,23.9263 20.6069,23.9263 Z" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="RepeatToggle" Style="{StaticResource PlayerToggle}" Click="Repeat_Click">
+                            <Path Width="18" Height="17.25" Stretch="Fill" Fill="White"
+                                  Data="F1 M 29.687,13.568 L 27.386,15.868 C 28.877,17.312 29.808,19.331 29.808,21.569 C 29.808,25.953 26.255,29.506 21.872,29.506 C 17.488,29.506 13.935,25.953 13.935,21.569 C 13.935,19.397 14.815,17.434 16.230,16.002 L 18.195,17.918 L 18.811,11.551 L 11.988,11.740 L 14.060,13.831 C 12.163,15.808 10.991,18.485 10.991,21.442 C 10.991,27.521 15.921,32.449 21.999,32.449 C 28.080,32.449 33.009,27.521 33.009,21.442 C 33.009,18.354 31.733,15.567 29.687,13.568 Z" />
+                        </ToggleButton>
                         <!-- blur background (Picture glyph) -->
-                        <Button x:Name="BlurToggle" Style="{StaticResource GlyphButton}" Content="&#xE8B9;"
-                                Click="Blur_Click" />
+                        <ToggleButton x:Name="BlurToggle" Style="{StaticResource PlayerToggle}" Content="&#xE8B9;"
+                                      Click="Blur_Click" />
+                        <!-- Zune-style screensaver on/off (TV monitor glyph); hold to preview it now -->
+                        <ToggleButton x:Name="ScreensaverToggle" Style="{StaticResource PlayerToggle}" Content="&#xE7F4;"
+                                      Click="Screensaver_Click" Holding="Screensaver_Holding" />
+                        <!-- Zune-style album art on the phone's lock screen on/off (lock glyph) -->
+                        <ToggleButton x:Name="LockArtToggle" Style="{StaticResource PlayerToggle}" Content="&#xE72E;"
+                                      Click="LockArt_Click" />
                     </StackPanel>
                 </Grid>
             </PivotItem>
@@ -99,12 +159,15 @@
             <PivotItem Margin="0">
                 <ScrollViewer Margin="9,0,0,0" VerticalScrollBarVisibility="Hidden">
                     <StackPanel>
+                        <!-- artist name in capitals, margin 12,39,110,24 (player.xaml:427) -->
                         <TextBlock x:Name="AboutArtist" Style="{StaticResource NormalText}" Foreground="White"
-                                   Margin="9,29,18,18" />
+                                   Margin="9,29.25,82.5,18" />
+                        <!-- "more from this artist": LargeText with margin 12 in a button with bottom margin 12
+                             (player.xaml:510) -->
                         <Button x:Name="MoreFromArtist" Style="{StaticResource LinkButton}" Margin="0,0,0,9"
                                 Click="MoreFromArtist_Click">
                             <TextBlock Text="more from this artist" Style="{StaticResource LargeText}" Foreground="White"
-                                       Margin="9,0,9,0" />
+                                       Margin="9" />
                         </Button>
                         <Button x:Name="AlbumLink" Style="{StaticResource LinkButton}" Click="Album_Click">
                             <StackPanel Margin="9,0,9,0">
@@ -145,7 +208,7 @@
         <Grid Grid.Row="1" Margin="0,0,0,25.5">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="62" />
+                <RowDefinition Height="61.5" />
             </Grid.RowDefinitions>
             <Grid Margin="18,0,18,4.5">
                 <Grid.RowDefinitions>
@@ -154,15 +217,40 @@
                 </Grid.RowDefinitions>
                 <ProgressBar x:Name="Progress" Minimum="0" Maximum="100" Background="{StaticResource SemiWhiteBrush}"
                              Padding="0" Margin="0" />
-                <TextBlock x:Name="PosText" Grid.Row="1" Margin="0,2,0,0" Style="{StaticResource ProgressText}"
+                <TextBlock x:Name="PosText" Grid.Row="1" Margin="0,2.25,0,0" Style="{StaticResource ProgressText}"
                            HorizontalAlignment="Left" />
-                <TextBlock x:Name="LenText" Grid.Row="1" Margin="0,2,0,0" Style="{StaticResource ProgressText}"
+                <TextBlock x:Name="LenText" Grid.Row="1" Margin="0,2.25,0,0" Style="{StaticResource ProgressText}"
                            HorizontalAlignment="Right" />
             </Grid>
+            <!-- transport (player.xaml:683): MixRadio's drawn icons, scaled x0.75. MixRadio only showed a
+                 back button for local music; our queues behave like local music, so it is shown. -->
             <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Style="{StaticResource RoundButton}" Content="&#xE892;" Click="Prev_Click" />
-                <Button x:Name="PlayButton" Style="{StaticResource RoundButton}" Content="&#xE768;" Click="Play_Click" />
-                <Button x:Name="NextButton" Style="{StaticResource RoundButton}" Content="&#xE893;" Click="Next_Click" />
+                <!-- PlayerPreviousButtonTemplate (theme.xaml:1060) -->
+                <Button Style="{StaticResource PlayerButton}" Click="Prev_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="2.25" Height="12" Background="White" />
+                        <Polygon Margin="1.5,0,0,0" VerticalAlignment="Center" Fill="White" Points="0,6 9.75,12 9.75,0" />
+                    </StackPanel>
+                </Button>
+                <!-- PlayerPlayButtonTemplate / PlayerPauseButtonTemplate (theme.xaml:1016 / 966) -->
+                <Button x:Name="PlayButton" Style="{StaticResource PlayerButton}" Click="Play_Click">
+                    <Grid>
+                        <Polygon x:Name="PlayIcon" Margin="3,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Fill="White" Points="0,0 0,13.5 11.25,6.75" />
+                        <StackPanel x:Name="PauseIcon" Orientation="Horizontal" HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <Border Width="3" Height="15" Margin="0,0,3.75,0" Background="White" />
+                            <Border Width="3" Height="15" Background="White" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <!-- PlayerNextButtonTemplate (theme.xaml:1170) -->
+                <Button x:Name="NextButton" Style="{StaticResource PlayerButton}" Click="Next_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Polygon Margin="0,0,1.5,0" VerticalAlignment="Center" Fill="White" Points="0,0 0,12 9.75,6" />
+                        <Border Width="2.25" Height="12" Background="White" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Grid>
     </Grid>

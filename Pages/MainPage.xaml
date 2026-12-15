@@ -13,6 +13,7 @@
     -->
 
     <Page.Resources>
+        <DataTemplate x:Key="NoTitle"><Grid Height="0" /></DataTemplate>
         <!-- Mix tile: art with a 45 px accent strip carrying the name (WP8 207 px, 18 px gap) -->
         <DataTemplate x:Key="MixTile" x:DataType="core:Item">
             <Grid Width="155" Height="155" Margin="0,0,13.5,13.5" Background="{StaticResource MixAccentBrush}">
@@ -104,26 +105,42 @@
         </DataTemplate>
     </Page.Resources>
 
+    <!-- MixRadio's HomeApplicationBar (mainpage.xaml:34): account and help buttons, opacity 0.7.
+         Its only menu item was "debug"; ours carries blur background and sign out. -->
     <Page.BottomAppBar>
-        <CommandBar ClosedDisplayMode="Minimal" Background="{StaticResource AppBarBrush}">
-            <AppBarButton x:Name="NowPlayingBarButton" Label="now playing" Click="NowPlayingBar_Click">
+        <CommandBar ClosedDisplayMode="Compact" Background="{StaticResource AppBarBrush}">
+            <AppBarButton Label="account" Click="SignIn_Click">
                 <AppBarButton.Icon>
-                    <FontIcon Glyph="&#xE768;" />
+                    <FontIcon Glyph="&#xE713;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton Label="help" Click="Help_Click">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE897;" />
                 </AppBarButton.Icon>
             </AppBarButton>
             <CommandBar.SecondaryCommands>
-                <AppBarButton Label="account" Click="SignIn_Click" />
                 <AppBarToggleButton x:Name="BlurMenu" Label="blur background" Click="BlurMenu_Click" />
+                <AppBarButton x:Name="SignOutMenu" Label="sign out" Click="SignOut_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
 
     <Grid>
-        <!-- Hub background: current track art under a black 0.3 veil -->
-        <Image x:Name="BackArt" Stretch="UniformToFill" IsHitTestVisible="False" />
-        <Rectangle Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <Pivot x:Name="Hub" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
+        <!-- Hub background: current track art under a black 0.3 veil -->
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Rectangle Grid.RowSpan="2" Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
+
+        <!-- Not in MixRadio (its hub had no title bar): the top bar with the play time, only while a
+             song plays. The big pivot title gives way to it then (see UpdatePlayer). -->
+        <local:TopBar x:Name="Bar" Text="metrotunes" IsHome="True" Visibility="Collapsed" />
+
+        <Pivot x:Name="Hub" Grid.Row="1" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
                SelectionChanged="Hub_SelectionChanged">
             <!-- 126 px title band (WP8 168 px) -->
             <Pivot.TitleTemplate>
