@@ -7,6 +7,7 @@ using Windows.Storage;
 using Windows.System.Display;
 using Windows.UI;
 using Windows.UI.Core;
+using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
@@ -252,9 +253,20 @@ namespace MetroTunes.Services
         private string _shownId;
         private string _timeText = "";
         private int _stoppedSeconds;
+        private bool _wasFullScreen;
 
         public void Open()
         {
+            // Full screen: the phone's status bar and navigation buttons hide (a swipe brings them back).
+            try
+            {
+                var view = ApplicationView.GetForCurrentView();
+                _wasFullScreen = view.IsFullScreenMode;
+                view.FullScreenSystemOverlayMode = FullScreenSystemOverlayMode.Minimal;
+                if (!_wasFullScreen) view.TryEnterFullScreenMode();
+            }
+            catch (Exception ex) { Debug.WriteLine("full screen: " + ex.Message); }
+
             var b = Window.Current.Bounds;
             _w = b.Width;
             _h = b.Height;
@@ -300,10 +312,26 @@ namespace MetroTunes.Services
             _popup.IsOpen = false;
             _popup.Child = null;
             _root.Children.Clear();
+            try
+            {
+                var view = ApplicationView.GetForCurrentView();
+                view.FullScreenSystemOverlayMode = FullScreenSystemOverlayMode.Standard;
+                if (!_wasFullScreen) view.ExitFullScreenMode();
+            }
+            catch (Exception ex) { Debug.WriteLine("full screen: " + ex.Message); }
         }
 
-        // Rotation or resize: just get out of the way, the idle wait starts again.
-        private void OnSizeChanged(object sender, WindowSizeChangedEventArgs e) => Screensaver.Dismiss();
+        /// <summary>Going full screen (or rotating) resizes the window: lay the scenes out again.</summary>
+        private void OnSizeChanged(object sender, WindowSizeChangedEventArgs e)
+        {
+            _w = e.Size.Width;
+            _h = e.Size.Height;
+            _root.Width = _w;
+            _root.Height = _h;
+            _root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, _w, _h) };
+            var t = Player.Instance.Current;
+            if (t != null) Build(t);
+        }
 
         /// <summary>New track (or playback state): rebuild the scenes for it.</summary>
         public void Update()
@@ -365,7 +393,7 @@ namespace MetroTunes.Services
                 FontSize = Math.Round(_h * 0.072),
                 Foreground = _ink,
                 Opacity = 0.9,
-                Margin = new Thickness(14, 6, 0, 0),
+                Margin = new Thickness(14, 36, 0, 0),   // clear of the status bar if it shows
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top,
             };

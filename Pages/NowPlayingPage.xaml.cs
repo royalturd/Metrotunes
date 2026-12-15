@@ -79,6 +79,7 @@ namespace MetroTunes
         {
             base.OnNavigatedFrom(e);
             _active = false;
+            CloseDelaySheet();
             Player.Instance.Changed -= OnPlayerChanged;
             Window.Current.VisibilityChanged -= OnWindowVisibilityChanged;
             UpdateTimer();
@@ -266,29 +267,71 @@ namespace MetroTunes
             DelayMenu.Label = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
         }
 
-        /// <summary>"screensaver after": pick the idle time from a list; the current one in the accent.</summary>
+        private Windows.UI.Xaml.Controls.Primitives.Popup _delaySheet;
+
+        /// <summary>
+        /// "screensaver after": the choices slide up from the bottom in the app bar's own colour,
+        /// the current one in the accent. Tapping outside closes it.
+        /// </summary>
         private void Delay_Click(object sender, RoutedEventArgs e)
         {
-            var menu = new MenuFlyout();
+            CloseDelaySheet();
+            var bounds = Window.Current.Bounds;
+            var list = new StackPanel
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x1F, 0x1F)),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Padding = new Thickness(0, 14, 0, 18),
+            };
             var current = (int)Screensaver.IdleDelay.TotalSeconds;
             foreach (var secs in Screensaver.DelayChoices)
             {
                 var d = TimeSpan.FromSeconds(secs);
-                var item = new MenuFlyoutItem
+                var item = new TextBlock
                 {
                     Text = secs < 60 ? secs + " seconds" : (secs / 60) + (secs == 60 ? " minute" : " minutes"),
+                    FontSize = 20,
+                    Padding = new Thickness(18, 9, 18, 9),
+                    Foreground = secs == current
+                        ? (Brush)Application.Current.Resources["MixAccentBrush"]
+                        : new SolidColorBrush(Windows.UI.Colors.White),
                 };
-                if (secs == current) item.Foreground = (Brush)Application.Current.Resources["MixAccentBrush"];
-                item.Click += (s, a) =>
+                item.Tapped += (s, a) =>
                 {
+                    a.Handled = true;
                     Screensaver.IdleDelay = d;
                     PaintScreensaver();
+                    CloseDelaySheet();
                 };
-                menu.Items.Add(item);
+                list.Children.Add(item);
             }
-            menu.ShowAt(this);
+
+            // Full-window layer: dims the page a little and closes the sheet when tapped.
+            var layer = new Grid
+            {
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0, 0, 0)),
+            };
+            layer.Tapped += (s, a) => CloseDelaySheet();
+            list.Tapped += (s, a) => a.Handled = true;
+            layer.Children.Add(list);
+            list.Transitions = new Windows.UI.Xaml.Media.Animation.TransitionCollection
+            {
+                new Windows.UI.Xaml.Media.Animation.PaneThemeTransition { Edge = Windows.UI.Xaml.Controls.Primitives.EdgeTransitionLocation.Bottom },
+            };
+
+            _delaySheet = new Windows.UI.Xaml.Controls.Primitives.Popup { Child = layer };
+            _delaySheet.IsOpen = true;
         }
 
+        private void CloseDelaySheet()
+        {
+            if (_delaySheet == null) return;
+            _delaySheet.IsOpen = false;
+            _delaySheet.Child = null;
+            _delaySheet = null;
+        }
         // ---------------------------------------------------------------- queue
 
         private void UpdateQueue()
