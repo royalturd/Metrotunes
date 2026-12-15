@@ -20,6 +20,8 @@ First full release. The whole interface was reworked to match the MixRadio app m
 - **Refresh mix**: a new mix from the song playing now.
 - Home menu: account, help and sign out.
 - Sign in by scanning a QR code with another device.
+- Signing in is optional. The app ships without a Google client: to sign in, enter your own
+  OAuth client on the sign-in page.
 
 ### Changed
 - Now playing uses MixRadio's round player buttons, side toggles, thumbs up and down, and
