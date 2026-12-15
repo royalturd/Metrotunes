@@ -138,7 +138,7 @@ namespace MetroTunes
             ShuffleToggle.IsChecked = p.Shuffle;
             RepeatToggle.IsChecked = p.Repeat;
             BlurToggle.IsChecked = Backdrop.Blur;
-            ScreensaverToggle.IsChecked = Screensaver.Enabled;
+            PaintScreensaver();
             LockArtToggle.IsChecked = LockScreenArt.Enabled;
 
             UpdateQueue();
@@ -260,7 +260,34 @@ namespace MetroTunes
         }
 
         // A ToggleButton flips itself on every click; always put it back to the real setting.
-        private void PaintScreensaver() => ScreensaverToggle.IsChecked = Screensaver.Enabled;
+        private void PaintScreensaver()
+        {
+            ScreensaverToggle.IsChecked = Screensaver.Enabled;
+            DelayMenu.Label = "screensaver after: " + Screensaver.DelayText(Screensaver.IdleDelay);
+        }
+
+        /// <summary>"screensaver after": pick the idle time from a list; the current one in the accent.</summary>
+        private void Delay_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = new MenuFlyout();
+            var current = (int)Screensaver.IdleDelay.TotalSeconds;
+            foreach (var secs in Screensaver.DelayChoices)
+            {
+                var d = TimeSpan.FromSeconds(secs);
+                var item = new MenuFlyoutItem
+                {
+                    Text = secs < 60 ? secs + " seconds" : (secs / 60) + (secs == 60 ? " minute" : " minutes"),
+                };
+                if (secs == current) item.Foreground = (Brush)Application.Current.Resources["MixAccentBrush"];
+                item.Click += (s, a) =>
+                {
+                    Screensaver.IdleDelay = d;
+                    PaintScreensaver();
+                };
+                menu.Items.Add(item);
+            }
+            menu.ShowAt(this);
+        }
 
         // ---------------------------------------------------------------- queue
 

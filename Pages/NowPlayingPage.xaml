@@ -39,6 +39,7 @@
                 <AppBarButton x:Name="RefreshMenu" Label="refresh mix" Click="RefreshMix_Click" />
                 <AppBarButton x:Name="PinMenu" Label="pin to start" Click="Pin_Click" />
                 <AppBarButton x:Name="ArtistMenu" Label="more from this artist" Click="MoreFromArtist_Click" />
+                <AppBarButton x:Name="DelayMenu" Label="screensaver after: 30 sec" Click="Delay_Click" />
                 <AppBarButton Label="audio settings" IsEnabled="False" />
             </CommandBar.SecondaryCommands>
         </CommandBar>

@@ -32,7 +32,9 @@ namespace MetroTunes.Services
     public static class Screensaver
     {
         private const string Key = "screensaver";
-        internal static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(30);
+        private const string DelayKey = "screensaver_delay";
+        /// <summary>The choices for "screensaver after", in seconds.</summary>
+        public static readonly int[] DelayChoices = { 15, 30, 60, 120, 300 };
         internal static readonly TimeSpan PausedGrace = TimeSpan.FromMinutes(2);
 
         private static DisplayRequest _request;
@@ -52,6 +54,27 @@ namespace MetroTunes.Services
                 if (_idle != null) Refresh();
             }
         }
+
+        /// <summary>The "screensaver after" setting: idle time before it shows, 30 seconds by default.</summary>
+        public static TimeSpan IdleDelay
+        {
+            get
+            {
+                var s = ApplicationData.Current.LocalSettings.Values[DelayKey] as int?;
+                return TimeSpan.FromSeconds(s.HasValue && s.Value > 0 ? s.Value : 30);
+            }
+            set
+            {
+                ApplicationData.Current.LocalSettings.Values[DelayKey] = (int)value.TotalSeconds;
+                if (_idle == null) return;
+                _idle.Interval = value;
+                if (_idle.IsEnabled) { _idle.Stop(); _idle.Start(); }
+            }
+        }
+
+        /// <summary>"30 sec", "1 min", "5 min".</summary>
+        public static string DelayText(TimeSpan d) =>
+            d.TotalSeconds < 60 ? (int)d.TotalSeconds + " sec" : (int)d.TotalMinutes + " min";
 
         public static bool IsShowing => _screen != null;
 
