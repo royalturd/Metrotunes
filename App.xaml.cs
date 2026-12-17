@@ -455,6 +455,13 @@ namespace MetroTunes
             var ignored = WriteAsync(entry);
         }
 
+        /// <summary>Appends a one-line note (playback failures and the like).</summary>
+        public static void Note(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var ignored = WriteAsync(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") + "  " + text + "\r\n\r\n");
+        }
+
         private static async Task WriteAsync(string entry)
         {
             try

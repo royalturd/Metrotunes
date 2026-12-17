@@ -17,6 +17,10 @@
   - tiles and buttons ease back out after a press;
   - bottom sheets slide back down when closed.
 
+### Fixed
+- Next, previous and scrubbing no longer throw an error when a song is still opening.
+- Playback failures (no stream, a song the player rejects) are written to errors.log.
+
 ## 1.0.1 (2026-12-15)
 
 ### Added

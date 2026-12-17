@@ -52,7 +52,11 @@ namespace MetroTunes.Services
             _mp.CommandManager.IsEnabled = true;
             _mp.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
             _mp.MediaEnded += (s, e) => { _listEnded = true; Raise(); };
-            _mp.MediaFailed += (s, e) => Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
+            _mp.MediaFailed += (s, e) =>
+            {
+                Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
+                MetroTunes.ErrorLog.Note("playback: media failed: " + e.Error + " " + e.ErrorMessage + " (0x" + e.ExtendedErrorCode?.HResult.ToString("X8") + ")");
+            };
             RestoreAudioDevice();
         }
 
@@ -162,7 +166,16 @@ namespace MetroTunes.Services
 
         public void Seek(TimeSpan t)
         {
-            if (_mp.PlaybackSession.CanSeek) _mp.PlaybackSession.Position = t;
+            // CanSeek can still be true while the next item is opening; setting Position then
+            // throws E_FAIL. A failed seek just leaves the song where it is.
+            try
+            {
+                if (_mp.PlaybackSession.CanSeek) _mp.PlaybackSession.Position = t;
+            }
+            catch (Exception ex)
+            {
+                MetroTunes.ErrorLog.Note("playback: seek failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")");
+            }
         }
 
         public void Play(IList<Track> tracks, int start) => Play(tracks, start, false);
@@ -250,7 +263,9 @@ namespace MetroTunes.Services
         public void Next()
         {
             var l = _list;
-            if (l != null && (_index + 1 < _snapshot.Count || _repeat)) l.MoveNext();
+            if (l == null || !(_index + 1 < _snapshot.Count || _repeat)) return;
+            try { l.MoveNext(); }
+            catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: next failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
         }
 
         public void Previous()
@@ -258,7 +273,11 @@ namespace MetroTunes.Services
             var l = _list;
             if (l == null) return;
             if (_mp.PlaybackSession.Position > TimeSpan.FromSeconds(3) || _index <= 0) Seek(TimeSpan.Zero);
-            else l.MovePrevious();
+            else
+            {
+                try { l.MovePrevious(); }
+                catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: previous failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
+            }
         }
 
         /// <summary>Jumps to a position in Queue (play order).</summary>
@@ -272,7 +291,8 @@ namespace MetroTunes.Services
                 if (l == null || index < 0 || index >= _order.Count) return;
                 itemIndex = _order[index];
             }
-            l.MoveTo((uint)itemIndex);
+            try { l.MoveTo((uint)itemIndex); }
+            catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: jump failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); return; }
             _mp.Play();
         }
 
@@ -395,7 +415,9 @@ namespace MetroTunes.Services
         {
             var binder = new MediaBinder { Token = t.VideoId };
             binder.Binding += OnBinding;
-            var item = new MediaPlaybackItem(MediaSource.CreateFromMediaBinder(binder));
+            var source = MediaSource.CreateFromMediaBinder(binder);
+            source.CustomProperties["id"] = t.VideoId;
+            var item = new MediaPlaybackItem(source);
 
             var props = item.GetDisplayProperties();
             props.Type = MediaPlaybackType.Music;
@@ -420,6 +442,7 @@ namespace MetroTunes.Services
             {
                 // Left unbound: the item fails and OnItemFailed skips ahead.
                 Debug.WriteLine("Stream resolve failed for " + sender.Token + ": " + ex.Message);
+                MetroTunes.ErrorLog.Note("playback: no stream for " + sender.Token + ": " + ex.Message);
             }
             finally
             {
@@ -440,6 +463,10 @@ namespace MetroTunes.Services
         private void OnItemFailed(MediaPlaybackList sender, MediaPlaybackItemFailedEventArgs args)
         {
             Debug.WriteLine("Item failed: " + args.Error.ErrorCode + " " + args.Error.ExtendedError);
+            string id = null;
+            try { id = (args.Item.Source.CustomProperties["id"] as string); } catch (Exception) { }
+            MetroTunes.ErrorLog.Note("playback: item failed: " + args.Error.ErrorCode + " 0x" + (args.Error.ExtendedError?.HResult ?? 0).ToString("X8")
+                + " " + args.Error.ExtendedError?.Message + (id != null ? " (" + id + ")" : "") + ", device: " + (_mp.AudioDevice?.Name ?? "default"));
             if (sender != _list) return;
             int streak = ++_failStreak;
             if (streak >= sender.Items.Count)
