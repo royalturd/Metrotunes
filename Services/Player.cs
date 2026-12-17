@@ -53,6 +53,43 @@ namespace MetroTunes.Services
             _mp.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
             _mp.MediaEnded += (s, e) => { _listEnded = true; Raise(); };
             _mp.MediaFailed += (s, e) => Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
+            RestoreAudioDevice();
+        }
+
+        /// <summary>The playback session, for buffering and download progress (audio info page).</summary>
+        public MediaPlaybackSession Session => _mp.PlaybackSession;
+
+        private const string DeviceKey = "audio_device";
+
+        /// <summary>
+        /// The device music plays on; null follows the system default (headset when connected,
+        /// else the speaker). The choice is saved and restored at start-up while that device exists.
+        /// </summary>
+        public Windows.Devices.Enumeration.DeviceInformation AudioDevice
+        {
+            get { return _mp.AudioDevice; }
+            set
+            {
+                _mp.AudioDevice = value;
+                Windows.Storage.ApplicationData.Current.LocalSettings.Values[DeviceKey] = value?.Id;
+                Raise();
+            }
+        }
+
+        private async void RestoreAudioDevice()
+        {
+            try
+            {
+                var id = Windows.Storage.ApplicationData.Current.LocalSettings.Values[DeviceKey] as string;
+                if (string.IsNullOrEmpty(id)) return;
+                var d = await Windows.Devices.Enumeration.DeviceInformation.CreateFromIdAsync(id);
+                if (d != null && d.IsEnabled) _mp.AudioDevice = d;
+            }
+            catch (Exception ex)
+            {
+                // The saved device is gone (an unpaired headset): stay on the system default.
+                Debug.WriteLine("audio device restore: " + ex.Message);
+            }
         }
 
         public IReadOnlyList<Track> Queue => _snapshot;

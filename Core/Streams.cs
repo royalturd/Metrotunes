@@ -116,6 +116,7 @@ namespace MetroTunes.Core
                         continue;
                     }
                     var uri = new Uri(url);
+                    RecordInfo(videoId, c.Name, reply, url);
                     var expires = ParseExpire(url) ?? DateTime.UtcNow + DefaultLifetime;
                     lock (Gate)
                     {
@@ -174,8 +175,64 @@ namespace MetroTunes.Core
             return reply;
         }
 
-        /// <summary>itag 140 if present, else the highest-bitrate "audio/mp4" format with a plain url.</summary>
-        internal static string PickAudio(JsonArray formats) => PickAudio(formats, true);
+        /// <summary>What was picked for a song, for the audio info page.</summary>
+        public sealed class StreamInfo
+        {
+            public string Client;          // player client that gave the stream (VISIONOS, ...)
+            public string Itag;
+            public string MimeType;        // audio/mp4; codecs="mp4a.40.2"
+            public int Bitrate;            // peak, bits/s
+            public int AverageBitrate;     // bits/s, 0 if not given
+            public int SampleRate;         // Hz
+            public int Channels;
+            public long ContentLength;     // bytes, 0 if not given
+            public double? LoudnessDb;     // YouTube's loudness measure, if given
+            public DateTime? Expires;      // UTC
+        }
+
+        private static readonly Dictionary<string, StreamInfo> Infos = new Dictionary<string, StreamInfo>();
+
+        /// <summary>The stream details for a song played (or prefetched) in this session, or null.</summary>
+        public static StreamInfo InfoFor(string videoId)
+        {
+            if (videoId == null) return null;
+            lock (Gate) { return Infos.TryGetValue(videoId, out var i) ? i : null; }
+        }
+
+        private static void RecordInfo(string videoId, string client, JsonObject reply, string url)
+        {
+            try
+            {
+                JsonObject fmt = null;
+                foreach (var v in reply.Arr("streamingData", "adaptiveFormats"))
+                    if (v.Str("url") == url) { fmt = v.GetObject(); break; }
+                if (fmt == null) return;
+                var info = new StreamInfo
+                {
+                    Client = client,
+                    Itag = fmt.Str("itag"),
+                    MimeType = fmt.Str("mimeType"),
+                    Bitrate = Int(fmt.Str("bitrate")),
+                    AverageBitrate = Int(fmt.Str("averageBitrate")),
+                    SampleRate = Int(fmt.Str("audioSampleRate")),
+                    Channels = Int(fmt.Str("audioChannels")),
+                    ContentLength = long.TryParse(fmt.Str("contentLength"), out var n) ? n : 0,
+                    Expires = ParseExpire(url),
+                };
+                if (double.TryParse(fmt.Str("loudnessDb"), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var db)) info.LoudnessDb = db;
+                lock (Gate)
+                {
+                    if (Infos.Count > 200) Infos.Clear();
+                    Infos[videoId] = info;
+                }
+            }
+            catch (Exception) { /* details are only for display */ }
+        }
+
+        private static int Int(string s) => int.TryParse(s, out var n) ? n : 0;
+
+        /// <summary>itag 140 if present, else the highest-bitrate "audio/mp4" format with a plain url.</summary>        internal static string PickAudio(JsonArray formats) => PickAudio(formats, true);
 
         /// <summary>
         /// High: as above (about 128 kbps). Low: itag 139 (about 48 kbps) if present, else the

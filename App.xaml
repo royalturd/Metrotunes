@@ -150,6 +150,19 @@
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
+                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                        <VisualTransition From="CheckedPressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                    </VisualStateGroup.Transitions>
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed">
@@ -220,6 +233,19 @@
                         <Grid x:Name="Root" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
+                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                        <VisualTransition From="CheckedPressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                    </VisualStateGroup.Transitions>
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed">
@@ -271,6 +297,19 @@
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
+                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                        <VisualTransition From="CheckedPressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                    </VisualStateGroup.Transitions>
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed">
@@ -321,6 +360,19 @@
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
+                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                        <VisualTransition From="CheckedPressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                    </VisualStateGroup.Transitions>
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed">
@@ -396,6 +448,19 @@
                             </Border.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
+                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                        <VisualTransition From="CheckedPressed" GeneratedDuration="0:0:0.18">
+                                            <VisualTransition.GeneratedEasingFunction>
+                                                <ExponentialEase EasingMode="EaseOut" Exponent="6" />
+                                            </VisualTransition.GeneratedEasingFunction>
+                                        </VisualTransition>
+                                    </VisualStateGroup.Transitions>
                                     <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver" />
                                     <VisualState x:Name="Pressed">
@@ -415,6 +480,36 @@
                             <ContentPresenter x:Name="Content" Content="{TemplateBinding Content}" />
                         </Border>
                     </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            Metro feather: list and grid items slide in from the right one after another when a
+            list first shows (EntranceThemeTransition, compositor-run). The rest are the system's
+            defaults, so adding, removing and reordering keep their usual animations.
+        -->
+        <Style TargetType="ListView">
+            <Setter Property="ItemContainerTransitions">
+                <Setter.Value>
+                    <TransitionCollection>
+                        <EntranceThemeTransition IsStaggeringEnabled="True" FromHorizontalOffset="90" FromVerticalOffset="0" />
+                        <AddDeleteThemeTransition />
+                        <ContentThemeTransition />
+                        <ReorderThemeTransition />
+                    </TransitionCollection>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="GridView">
+            <Setter Property="ItemContainerTransitions">
+                <Setter.Value>
+                    <TransitionCollection>
+                        <EntranceThemeTransition IsStaggeringEnabled="True" FromHorizontalOffset="90" FromVerticalOffset="0" />
+                        <AddDeleteThemeTransition />
+                        <ContentThemeTransition />
+                        <ReorderThemeTransition />
+                    </TransitionCollection>
                 </Setter.Value>
             </Setter>
         </Style>

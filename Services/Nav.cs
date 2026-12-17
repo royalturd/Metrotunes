@@ -18,6 +18,12 @@ namespace MetroTunes
     /// Timings: turnstile in 0.35 s, out 0.25 s, exponential ease (exponent 6), rotating
     /// about the left edge; slide 150 px, in 0.35 s, out 0.25 s.
     /// </summary>
+    /// <summary>A page that lands its own parts after a continuum navigation (see Nav.Go).</summary>
+    public interface IContinuumTarget
+    {
+        void LandContinuum();
+    }
+
     public static class Nav
     {
         private enum Anim { TurnForwardIn, TurnForwardOut, TurnBackwardIn, TurnBackwardOut, SlideUpIn, SlideDownOut }
@@ -26,13 +32,24 @@ namespace MetroTunes
 
         private static Frame Frame => Window.Current.Content as Frame;
 
-        public static void Go(Type page, object parameter = null)
+        /// <summary>
+        /// Navigates to a page. With <paramref name="continuum"/> (the tile or text that was
+        /// tapped) it plays WP8's continuum instead: that element drops away while the page fades,
+        /// then the new page fades in and, if it is an <see cref="IContinuumTarget"/>, lands its
+        /// own parts one after another.
+        /// </summary>
+        public static void Go(Type page, object parameter = null, UIElement continuum = null)
         {
             var f = Frame;
             if (f == null || _busy) return;
             var from = f.Content as UIElement;
             bool fromHub = f.Content is MainPage;
             _busy = true;
+            if (continuum != null)
+            {
+                GoContinuum(f, from, page, parameter, continuum);
+                return;
+            }
             Play(from, fromHub ? Anim.TurnForwardOut : Anim.SlideDownOut, () =>
             {
                 try
@@ -87,6 +104,38 @@ namespace MetroTunes
             }
             while (f.BackStack.Count > hub + 1) f.BackStack.RemoveAt(f.BackStack.Count - 1);
             Back();
+        }
+
+        private static void GoContinuum(Frame f, UIElement from, Type page, object parameter, UIElement el)
+        {
+            int left = 2;
+            Action next = () =>
+            {
+                if (--left > 0) return;
+                try
+                {
+                    f.Navigate(page, parameter, new SuppressNavigationTransitionInfo());
+                }
+                catch (Exception e)
+                {
+                    System.Diagnostics.Debug.WriteLine("navigation failed: " + e);
+                    ErrorLog.Append(e);
+                    Reset(from);
+                    Motion.Restore(el);
+                    _busy = false;
+                    return;
+                }
+                // The old page may be the cached hub: put the tapped tile back for next time.
+                Reset(from);
+                Motion.Restore(el);
+                var to = f.Content as UIElement;
+                if (to == null) { _busy = false; return; }
+                (to as IContinuumTarget)?.LandContinuum();
+                Motion.Fade(to, 0, 1, 0.15, Done);
+            };
+            Motion.FlyOut(el, next);
+            if (from == null) next();
+            else Motion.Fade(from, 1, 0, 0.22, next);
         }
 
         private static void Done() => _busy = false;

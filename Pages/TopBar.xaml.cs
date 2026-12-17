@@ -119,7 +119,7 @@ namespace MetroTunes
 
         private void Counter_Click(object sender, RoutedEventArgs e)
         {
-            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
+            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage), null, Counter);
         }
 
         private void Home_Click(object sender, RoutedEventArgs e) => Nav.Home();

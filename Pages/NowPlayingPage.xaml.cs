@@ -43,7 +43,7 @@ namespace MetroTunes
     }
 
     /// <summary>Player: art, title/artist, thumbs, seek, transport; swipe for the queue. Parameter "queue" opens the queue.</summary>
-    public sealed partial class NowPlayingPage : Page
+    public sealed partial class NowPlayingPage : Page, IContinuumTarget
     {
         private const int QueueIndex = 2;
 
@@ -57,6 +57,7 @@ namespace MetroTunes
         private List<QueueRow> _rows = new List<QueueRow>();
         private int _markedIndex = -1;
         private string _shownId;
+        private int _shownIndex;                // queue index of _shownId, for the swap direction
         private string _lyricsFor;              // videoId whose lyrics are shown or loading
         private bool _hasLyrics;
         private DateTime _lyricsTouched;        // the user scrolled them: no auto-scroll for a while
@@ -101,6 +102,19 @@ namespace MetroTunes
 
         private void OnWindowVisibilityChanged(object sender, VisibilityChangedEventArgs e) => UpdateTimer();
 
+        /// <summary>Continuum landing: art, then the title, then the side toggles rise into place.</summary>
+        public void LandContinuum()
+        {
+            if (Hub.SelectedIndex != 0)
+            {
+                Motion.RiseIn(Hub, 0);
+                return;
+            }
+            Motion.RiseIn(ArtBox, 0);
+            Motion.RiseIn(InfoBox, 0.07);
+            Motion.RiseIn(SideBar, 0.14);
+        }
+
         private void UpdateTimer()
         {
             bool run = _active && Window.Current.Visible;
@@ -133,10 +147,24 @@ namespace MetroTunes
             }
             else if (t.VideoId != _shownId)
             {
+                // Track change while the page is up: art and title slide out and the new ones
+                // slide in (to the left for next, to the right for previous). Not on first show.
+                bool slide = _shownId != null && _active;
+                int dir = p.Index >= _shownIndex ? 1 : -1;
                 _shownId = t.VideoId;
-                SongTitle.Text = t.Title ?? "";
-                SongArtist.Text = t.Artist ?? "";
-                Art.Source = Ui.Bitmap(t.ThumbUrl, 440);
+                _shownIndex = p.Index;
+                Action showArt = () => Art.Source = Ui.Bitmap(t.ThumbUrl, 440);
+                Action showInfo = () => { SongTitle.Text = t.Title ?? ""; SongArtist.Text = t.Artist ?? ""; };
+                if (slide)
+                {
+                    Motion.Swap(ArtBox, dir, 0, showArt);
+                    Motion.Swap(InfoBox, dir, 0.05, showInfo);
+                }
+                else
+                {
+                    showArt();
+                    showInfo();
+                }
                 Backdrop.Apply(BackArt, t.ThumbUrl, 720);
                 RateStatus.Visibility = Visibility.Collapsed;
                 UpdateAbout(t);
@@ -350,6 +378,7 @@ namespace MetroTunes
         }
 
         private void AudioSettings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioSettingsPage));
+        private void AudioInfo_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioInfoPage));
 
         private void Album_Click(object sender, RoutedEventArgs e)
         {
@@ -473,7 +502,7 @@ namespace MetroTunes
                     a.Handled = true;
                     Screensaver.IdleDelay = d;
                     PaintScreensaver();
-                    CloseDelaySheet();
+                    CloseDelaySheet(true);
                 };
                 list.Children.Add(item);
             }
@@ -485,7 +514,7 @@ namespace MetroTunes
                 Height = bounds.Height,
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0, 0, 0)),
             };
-            layer.Tapped += (s, a) => CloseDelaySheet();
+            layer.Tapped += (s, a) => CloseDelaySheet(true);
             list.Tapped += (s, a) => a.Handled = true;
             layer.Children.Add(list);
             list.Transitions = new Windows.UI.Xaml.Media.Animation.TransitionCollection
@@ -497,12 +526,19 @@ namespace MetroTunes
             _delaySheet.IsOpen = true;
         }
 
-        private void CloseDelaySheet()
+        /// <summary>Closes the sheet; animated, it slides back down first (leaving the page: at once).</summary>
+        private void CloseDelaySheet(bool animate = false)
         {
-            if (_delaySheet == null) return;
-            _delaySheet.IsOpen = false;
-            _delaySheet.Child = null;
+            var popup = _delaySheet;
+            if (popup == null) return;
             _delaySheet = null;
+            Action close = () => { popup.IsOpen = false; popup.Child = null; };
+            var layer = popup.Child as Panel;
+            if (!animate || layer == null || layer.Children.Count == 0) { close(); return; }
+            layer.IsHitTestVisible = false;
+            var sheet = layer.Children[0];
+            // The sheet slides down; then the dimmed layer behind it fades away.
+            Motion.SheetDown(sheet, null, () => Motion.Fade(layer, 1, 0, 0.12, close));
         }
         // ---------------------------------------------------------------- queue
 

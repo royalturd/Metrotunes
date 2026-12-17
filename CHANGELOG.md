@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.2 (2026-12-17)
+
+### Added
+- **Audio info** page, from the now-playing menu: the signal path from the YouTube stream
+  through the Windows decoder and mixer to the output device, with stream, connection and
+  resampling details read from the phone.
+- **Play music on**: choose the output device (system default, phone speaker, wired or
+  Bluetooth headset). The choice is remembered.
+- **Metro motion** throughout the app, all on the compositor for a steady 60 fps:
+  - lists and grids feather in, row by row;
+  - opening now playing from home or the top bar plays a continuum: the tapped tile drops away
+    and the art, title and toggles rise into place;
+  - next and previous slide the art and title across;
+  - home tiles flip like live tiles to show the song name;
+  - tiles and buttons ease back out after a press;
+  - bottom sheets slide back down when closed.
+
 ## 1.0.1 (2026-12-15)
 
 ### Added

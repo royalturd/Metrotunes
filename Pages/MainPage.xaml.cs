@@ -18,6 +18,8 @@ namespace MetroTunes
         private const int PlayIndex = 0, MixesIndex = 1, MyMusicIndex = 2, SearchIndex = 3;
 
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        private readonly DispatcherTimer _flipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        private int _flipNext;
         private bool _active;
 
         private List<Shelf> _home;
@@ -39,6 +41,7 @@ namespace MetroTunes
         {
             InitializeComponent();
             _timer.Tick += (s, e) => UpdateTime();
+            _flipTimer.Tick += (s, e) => FlipNextTile();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -76,6 +79,10 @@ namespace MetroTunes
             bool run = _active && Window.Current.Visible && Hub.SelectedIndex == PlayIndex && Player.Instance.Current != null;
             if (run && !_timer.IsEnabled) _timer.Start();
             else if (!run && _timer.IsEnabled) _timer.Stop();
+
+            bool flip = _active && Window.Current.Visible && Hub.SelectedIndex == PlayIndex;
+            if (flip && !_flipTimer.IsEnabled) _flipTimer.Start();
+            else if (!flip && _flipTimer.IsEnabled) { _flipTimer.Stop(); UnflipTiles(); }
         }
 
         private void Hub_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -161,12 +168,13 @@ namespace MetroTunes
 
         private void NowTile_Click(object sender, RoutedEventArgs e)
         {
-            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage));
+            if (Player.Instance.Current != null) Nav.Go(typeof(NowPlayingPage), null, NowTile);
             else PlayMe_Click(sender, e);
         }
 
 
-        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(NowPlayingPage), "queue");
+        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) =>
+            Nav.Go(typeof(NowPlayingPage), "queue", RecentlyPlayedLink);
 
         /// <summary>"play me": a radio from a liked song, else a recent track, else the first home song.</summary>
         private async void PlayMe_Click(object sender, RoutedEventArgs e)
@@ -208,6 +216,52 @@ namespace MetroTunes
                 foreach (var it in s.Items)
                     if (it.Kind == ItemKind.Song) return Ui.ToTrack(it);
             return null;
+        }
+
+        // ---------------------------------------------------------------- live tiles
+
+        /// <summary>
+        /// Live tiles, as on the WP Start screen: every 4 s one tile with art flips over to show the
+        /// song's name, and flips back to its art on its next turn. Only while the "play" hub item
+        /// is on screen; leaving it flips every tile back to its art at once.
+        /// </summary>
+        private void FlipNextTile()
+        {
+            for (int tries = 0; tries < 4; tries++)
+            {
+                int i = _flipNext;
+                _flipNext = (_flipNext + 1) % 4;
+                if (TryFlip(i)) return;
+            }
+        }
+
+        private bool TryFlip(int i)
+        {
+            if (i == 3)
+            {
+                var t = Player.Instance.Current;
+                if (t == null || Ui.Img(t.ThumbUrl) == null) return false;
+                Motion.Flip(NowTile, () => NowName.Visibility = Ui.Show(NowName.Visibility != Visibility.Visible));
+                return true;
+            }
+            var b = i == 0 ? Recent0 : i == 1 ? Recent1 : Recent2;
+            var band = i == 0 ? Recent0Band : i == 1 ? Recent1Band : Recent2Band;
+            var track = b.Tag as Track;
+            if (track == null || Ui.Img(track.ThumbUrl) == null) return false;
+            Motion.Flip(b, () => band.Visibility = Ui.Show(band.Visibility != Visibility.Visible));
+            return true;
+        }
+
+        private void UnflipTiles()
+        {
+            foreach (var b in new[] { Recent0, Recent1, Recent2 })
+            {
+                var track = b.Tag as Track;
+                var band = b == Recent0 ? Recent0Band : b == Recent1 ? Recent1Band : Recent2Band;
+                band.Visibility = Ui.Show(track != null && Ui.Img(track.ThumbUrl) == null);
+            }
+            var cur = Player.Instance.Current;
+            NowName.Visibility = Ui.Show(cur != null && Ui.Img(cur.ThumbUrl) == null);
         }
 
         private void LoadRecentTiles()

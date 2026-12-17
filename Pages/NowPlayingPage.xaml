@@ -42,6 +42,7 @@
                 <AppBarButton x:Name="ArtistMenu" Label="more from this artist" Click="MoreFromArtist_Click" />
                 <AppBarButton x:Name="DelayMenu" Label="screensaver after: 30 sec" Click="Delay_Click" />
                 <AppBarButton Label="audio settings" Click="AudioSettings_Click" />
+                <AppBarButton Label="audio info" Click="AudioInfo_Click" />
             </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
@@ -70,12 +71,12 @@
                     <!-- outer margin 12,0,12,2 + inner 12,0,12,3 (WP8) -->
                     <StackPanel Margin="18,0,18,3.75" VerticalAlignment="Bottom" Orientation="Horizontal">
                         <!-- 146 px art (WP8 194 px) -->
-                        <Grid Width="145.5" Height="145.5" Background="{StaticResource MixAccentBrush}">
+                        <Grid x:Name="ArtBox" Width="145.5" Height="145.5" Background="{StaticResource MixAccentBrush}">
                             <Image Source="ms-appx:///Assets/mr/DefaultArtwork300.png" Stretch="UniformToFill" />
                             <Image x:Name="Art" Stretch="UniformToFill" />
                         </Grid>
                         <Grid>
-                            <StackPanel VerticalAlignment="Top">
+                            <StackPanel x:Name="InfoBox" VerticalAlignment="Top">
                                 <!-- WP8 MaxWidth 226, MaxHeight 72, LineHeight 36, margin 12,8,0,0 -->
                                 <TextBlock x:Name="SongTitle" Style="{StaticResource LargeBoldText}" Foreground="White"
                                            TextWrapping="Wrap" MaxHeight="54" MaxWidth="169.5" HorizontalAlignment="Left"
@@ -133,7 +134,7 @@
                     <!-- sidebar toggles, top right, margin 12,19,0,0 (player.xaml:378). Shuffle and repeat
                          use MixRadio's paths; blur, screensaver and lock-screen art are ours, in the same
                          circle style. -->
-                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9,14.25,0,0">
+                    <StackPanel x:Name="SideBar" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="9,14.25,0,0">
                         <ToggleButton x:Name="ShuffleToggle" Style="{StaticResource PlayerToggle}" Click="Shuffle_Click">
                             <Path Width="15" Height="15.75" Stretch="Fill" Fill="White"
                                   Data="F1 M 20.6069,23.9263C 19.1439,23.9263 17.6916,23.6002 16.3115,23.0431C 19.7315,19.8288 22.0298,15.4356 22.0298,10.9817L 22.0526,6.74558L 25.3333,6.74558L 19.9791,0L 14.5754,6.74558L 17.804,6.74558C 17.804,7.39506 17.808,11.016 17.808,11.0279C 17.808,14.7439 15.7012,18.4097 12.6667,20.8809C 9.63486,18.4097 7.52798,14.7439 7.52798,11.0279C 7.52798,11.016 7.52933,7.39506 7.52933,6.74558L 10.7606,6.74558L 5.35552,0L 0.00133395,6.74558L 3.28212,6.74558L 3.30487,10.9817C 3.30487,15.4356 5.6045,19.8288 9.02315,23.0431C 7.64177,23.6002 6.19078,23.9263 4.72775,23.9263C 4.62066,23.9263 0.10842,23.9104 6.35061e-006,23.9078L 6.35061e-006,27.9789C 0.124474,27.9815 4.65012,28 4.77326,28C 7.50791,28 10.2265,27.1697 12.6667,25.7691C 15.1082,27.1697 17.8268,28 20.5614,28C 20.6846,28 25.2102,27.9815 25.3333,27.9789L 25.3333,23.9078C 25.2262,23.9104 20.7154,23.9263 20.6069,23.9263 Z" />
