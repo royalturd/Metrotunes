@@ -1,13 +1,12 @@
 # Changelog
 
-## 1.0.2 (2026-12-17)
+## 1.1.0 (2026-12-17)
 
 ### Added
 - **Audio info** page, from the now-playing menu: the signal path from the YouTube stream
-  through the Windows decoder and mixer to the output device, with stream, connection and
-  resampling details read from the phone.
-- **Play music on**: choose the output device (system default, phone speaker, wired or
-  Bluetooth headset). The choice is remembered.
+  through the Windows decoder and mixer to the output device, drawn in with Metro motion, plus
+  stream, output, connection and resampling details read from the phone. Values read directly
+  are marked VERIFIED.
 - **Metro motion** throughout the app, all on the compositor for a steady 60 fps:
   - lists and grids feather in, row by row;
   - opening now playing from home or the top bar plays a continuum: the tapped tile drops away
@@ -16,15 +15,16 @@
   - home tiles flip like live tiles to show the song name;
   - tiles and buttons ease back out after a press;
   - bottom sheets slide back down when closed.
+- **Scrub songs**: drag along the now-playing progress bar to jump to any point.
+
+### Changed
+- New app logo: a smiley wearing headphones on the pink tile, on every tile size and the splash
+  screen (replaces the placeholder logos).
 
 ### Fixed
 - Next, previous and scrubbing no longer throw an error when a song is still opening.
-- Playback failures (no stream, a song the player rejects) are written to errors.log.
-
-## 1.0.1 (2026-12-15)
-
-### Added
-- Scrub songs: drag along the now-playing progress bar to jump to any point.
+- Playback failures (no stream, a song the player rejects) are written to errors.log, so they can
+  be diagnosed.
 
 ## 1.0.0 (2026-12-15)
 
