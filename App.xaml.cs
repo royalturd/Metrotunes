@@ -455,6 +455,20 @@ namespace MetroTunes
             var ignored = WriteAsync(entry);
         }
 
+        /// <summary>
+        /// Writes a step marker to LocalFolder\trace.log at once (synchronously), so the last line
+        /// survives a native crash that kills the app before errors.log could be written.
+        /// </summary>
+        public static void Step(string text)
+        {
+            try
+            {
+                var path = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "trace.log");
+                System.IO.File.AppendAllText(path, DateTimeOffset.Now.ToString("HH:mm:ss.fff") + "  " + text + "\r\n");
+            }
+            catch (Exception) { }
+        }
+
         /// <summary>Appends a one-line note (playback failures and the like).</summary>
         public static void Note(string text)
         {

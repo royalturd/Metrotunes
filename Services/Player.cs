@@ -57,43 +57,27 @@ namespace MetroTunes.Services
                 Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
                 MetroTunes.ErrorLog.Note("playback: media failed: " + e.Error + " " + e.ErrorMessage + " (0x" + e.ExtendedErrorCode?.HResult.ToString("X8") + ")");
             };
-            RestoreAudioDevice();
+            ForgetSavedAudioDevice();
         }
 
         /// <summary>The playback session, for buffering and download progress (audio info page).</summary>
         public MediaPlaybackSession Session => _mp.PlaybackSession;
 
-        private const string DeviceKey = "audio_device";
-
         /// <summary>
-        /// The device music plays on; null follows the system default (headset when connected,
-        /// else the speaker). The choice is saved and restored at start-up while that device exists.
+        /// The device the player is set to; null means it follows Windows (headset when connected,
+        /// else the speaker), which is how it always runs now.
+        ///
+        /// 1.0.2 let the user pick a device. On Windows 10 Mobile that broke: with a device set,
+        /// every song failed to open (SourceNotSupportedError 0xC00D2EE7), and setting
+        /// MediaPlayer.AudioDevice back to null killed the app outright. So the player is never
+        /// pointed at a device any more, and a device saved by 1.0.2 is forgotten at start-up.
         /// </summary>
-        public Windows.Devices.Enumeration.DeviceInformation AudioDevice
-        {
-            get { return _mp.AudioDevice; }
-            set
-            {
-                _mp.AudioDevice = value;
-                Windows.Storage.ApplicationData.Current.LocalSettings.Values[DeviceKey] = value?.Id;
-                Raise();
-            }
-        }
+        public Windows.Devices.Enumeration.DeviceInformation AudioDevice => _mp.AudioDevice;
 
-        private async void RestoreAudioDevice()
+        private static void ForgetSavedAudioDevice()
         {
-            try
-            {
-                var id = Windows.Storage.ApplicationData.Current.LocalSettings.Values[DeviceKey] as string;
-                if (string.IsNullOrEmpty(id)) return;
-                var d = await Windows.Devices.Enumeration.DeviceInformation.CreateFromIdAsync(id);
-                if (d != null && d.IsEnabled) _mp.AudioDevice = d;
-            }
-            catch (Exception ex)
-            {
-                // The saved device is gone (an unpaired headset): stay on the system default.
-                Debug.WriteLine("audio device restore: " + ex.Message);
-            }
+            try { Windows.Storage.ApplicationData.Current.LocalSettings.Values.Remove("audio_device"); }
+            catch (Exception) { }
         }
 
         public IReadOnlyList<Track> Queue => _snapshot;

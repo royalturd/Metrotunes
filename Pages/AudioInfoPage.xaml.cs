@@ -22,10 +22,10 @@ using Panel = Windows.UI.Xaml.Controls.Panel;
 namespace MetroTunes
 {
     /// <summary>
-    /// Audio info: the signal path of the song playing now and a "play music on" device switch.
+    /// Audio info: the signal path of the song playing now, from stream to output device.
     ///
     /// Sources: the stream details come from the YouTube player reply (Streams.InfoFor); the mixer
-    /// format and device from an AudioGraph made (and not started) on the chosen device, which
+    /// format and device from an AudioGraph made (and not started) on the output Windows picked, which
     /// takes the device's shared-mode mix format; buffering from the MediaPlaybackSession; the
     /// network from NetworkInformation. Nothing here is guessed except the device type (speaker,
     /// wired, Bluetooth), which comes from the device name.
@@ -63,7 +63,6 @@ namespace MetroTunes
         {
             base.OnNavigatedFrom(e);
             _active = false;
-            CloseSheet(false);
             Player.Instance.Changed -= OnPlayerChanged;
             Window.Current.VisibilityChanged -= OnVisibilityChanged;
             UpdateTimers();
@@ -87,17 +86,33 @@ namespace MetroTunes
 
         // ------------------------------------------------------------ data
 
+        private bool _refreshing, _refreshAgain;
+
+        /// <summary>
+        /// Reads the mixer and repaints. Only one read runs at a time: a request made meanwhile
+        /// runs once the current one is done (two AudioGraphs at once are never opened).
+        /// </summary>
         private async void Refresh()
         {
-            int gen = ++_refreshGen;
-            _shownId = Player.Instance.Current?.VideoId;
-            await ReadMixerAsync();
-            if (gen != _refreshGen || !_active) return;
-            Paint();
+            if (_refreshing) { _refreshAgain = true; return; }
+            _refreshing = true;
+            try
+            {
+                do
+                {
+                    _refreshAgain = false;
+                    int gen = ++_refreshGen;
+                    _shownId = Player.Instance.Current?.VideoId;
+                    await ReadMixerAsync();
+                    if (gen != _refreshGen || !_active) return;
+                    Paint();
+                } while (_refreshAgain && _active);
+            }
+            finally { _refreshing = false; }
         }
 
         /// <summary>
-        /// Opens (and disposes, without starting) an AudioGraph on the chosen device: the graph
+        /// Opens (and disposes, without starting) an AudioGraph on the default output: the graph
         /// takes that device's shared-mode format, which is what the Windows mixer runs at.
         /// </summary>
         private async Task ReadMixerAsync()
@@ -107,8 +122,6 @@ namespace MetroTunes
             try
             {
                 var settings = new AudioGraphSettings(AudioRenderCategory.Media);
-                var chosen = Player.Instance.AudioDevice;
-                if (chosen != null) settings.PrimaryRenderDevice = chosen;
                 var result = await AudioGraph.CreateAsync(settings);
                 if (result.Status != AudioGraphCreationStatus.Success) return;
                 using (var g = result.Graph)
@@ -124,6 +137,7 @@ namespace MetroTunes
             catch (Exception ex)
             {
                 Debug.WriteLine("audio info mixer: " + ex.Message);
+                ErrorLog.Note("audio info: mixer read failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")");
             }
         }
 
@@ -147,10 +161,8 @@ namespace MetroTunes
             DeviceText.Text = devType;
 
             // output
-            var chosen = Player.Instance.AudioDevice;
-            OutputChoice.Text = chosen == null ? "system default" : chosen.Name;
-            OutputNow.Text = "now: " + devName;
             OutputRows.Children.Clear();
+            AddRow(OutputRows, "device", devName, _device != null);
             if (_mixRate != 0)
             {
                 AddRow(OutputRows, "mixer rate", Khz((int)_mixRate), true);
@@ -322,101 +334,6 @@ namespace MetroTunes
                 return "other";
             }
             catch (Exception) { return "unknown"; }
-        }
-
-        // ------------------------------------------------------------ output switch
-
-        private Popup _sheet;
-
-        private async void Output_Click(object sender, RoutedEventArgs e)
-        {
-            CloseSheet(false);
-            DeviceInformationCollection all = null;
-            try { all = await DeviceInformation.FindAllAsync(MediaDevice.GetAudioRenderSelector()); }
-            catch (Exception ex) { Debug.WriteLine("audio devices: " + ex.Message); }
-            if (!_active) return;
-
-            var chosenId = Player.Instance.AudioDevice?.Id;
-            var list = new StackPanel
-            {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x1F, 0x1F)),
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Padding = new Thickness(0, 14, 0, 18),
-            };
-            list.Children.Add(new TextBlock
-            {
-                Text = "PLAY MUSIC ON",
-                FontFamily = (FontFamily)Application.Current.Resources["FontSemiBold"],
-                FontSize = 12,
-                CharacterSpacing = 120,
-                Foreground = Gray(0xCC),
-                Margin = new Thickness(18, 0, 18, 6),
-            });
-            list.Children.Add(Choice("system default", "follows windows: headset when connected, else speaker", chosenId == null, null));
-            if (all != null)
-                foreach (var d in all)
-                    if (d.IsEnabled)
-                        list.Children.Add(Choice(d.Name, DeviceType(d), d.Id == chosenId, d));
-
-            var bounds = Window.Current.Bounds;
-            var layer = new Grid
-            {
-                Width = bounds.Width,
-                Height = bounds.Height,
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0, 0, 0)),
-            };
-            layer.Tapped += (s, a) => CloseSheet(true);
-            list.Tapped += (s, a) => a.Handled = true;
-            list.Transitions = new TransitionCollection { new PaneThemeTransition { Edge = EdgeTransitionLocation.Bottom } };
-            layer.Children.Add(list);
-            _sheet = new Popup { Child = layer };
-            _sheet.IsOpen = true;
-        }
-
-        /// <summary>One choice: radio ring, name, and a grey line under it; the chosen one in the accent.</summary>
-        private UIElement Choice(string name, string sub, bool on, DeviceInformation d)
-        {
-            var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
-            var row = new Grid { Padding = new Thickness(18, 8, 18, 8), Background = new SolidColorBrush(Windows.UI.Colors.Transparent) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var ring = new Grid { Width = 18, Height = 18, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            ring.Children.Add(new Windows.UI.Xaml.Shapes.Ellipse { Stroke = on ? accent : new SolidColorBrush(Windows.UI.Colors.White), StrokeThickness = 2 });
-            if (on) ring.Children.Add(new Windows.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = accent });
-            row.Children.Add(ring);
-            var text = new StackPanel();
-            Grid.SetColumn(text, 1);
-            text.Children.Add(new TextBlock
-            {
-                Text = name ?? "",
-                FontFamily = (FontFamily)Application.Current.Resources["FontSemiLight"],
-                FontSize = 19,
-                Foreground = on ? accent : new SolidColorBrush(Windows.UI.Colors.White),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            text.Children.Add(new TextBlock { Text = sub ?? "", FontSize = 12, Foreground = Gray(0x99), TextTrimming = TextTrimming.CharacterEllipsis });
-            row.Children.Add(text);
-            row.Tapped += (s, a) =>
-            {
-                a.Handled = true;
-                try { Player.Instance.AudioDevice = d; }
-                catch (Exception ex) { Debug.WriteLine("set audio device: " + ex.Message); }
-                CloseSheet(true);
-                Refresh();
-            };
-            return row;
-        }
-
-        private void CloseSheet(bool animate)
-        {
-            var popup = _sheet;
-            if (popup == null) return;
-            _sheet = null;
-            Action close = () => { popup.IsOpen = false; popup.Child = null; };
-            var layer = popup.Child as Panel;
-            if (!animate || layer == null || layer.Children.Count == 0) { close(); return; }
-            layer.IsHitTestVisible = false;
-            Motion.SheetDown(layer.Children[0], null, () => Motion.Fade(layer, 1, 0, 0.12, close));
         }
 
         // ------------------------------------------------------------ motion

@@ -7,7 +7,7 @@
 
     <!--
         Audio info (ours, not MixRadio's): where the sound goes, from the YouTube stream through the
-        Windows decoder and mixer to the output device, plus a "play music on" device switch.
+        Windows decoder and mixer to the output device, read-only (choosing a device broke playback on Windows 10 Mobile, see Player.AudioDevice).
         Everything shown is read from the phone or the stream reply; values read directly carry a
         VERIFIED tag. Motion: rows feather in, the signal path draws down and its dots pop in, and a
         pulse runs down the app's part of the path while music plays. All of it animates only
@@ -159,23 +159,9 @@
                 </Grid>
 
                 <TextBlock Text="OUTPUT" Style="{StaticResource SectionHead}" />
-                <TextBlock Text="play music on" FontSize="13" Foreground="#FFBBBBBB" Margin="0,0,0,5" />
-                <Button x:Name="OutputButton" Style="{StaticResource TileButton}" Background="#FF1A1A1A"
-                        BorderBrush="#FF444444" Click="Output_Click" HorizontalAlignment="Stretch">
-                    <Border BorderBrush="#FF444444" BorderThickness="2" Padding="12,9,12,9">
-                        <Grid>
-                            <StackPanel>
-                                <TextBlock x:Name="OutputChoice" FontFamily="{StaticResource FontSemiLight}" FontSize="17"
-                                           Foreground="White" Text="system default" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="OutputNow" FontSize="12" Foreground="#FFAAAAAA" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <FontIcon Glyph="&#xE70D;" FontSize="14" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
-                </Button>
-                <StackPanel x:Name="OutputRows" Margin="0,6,0,0" />
+                <StackPanel x:Name="OutputRows" />
                 <TextBlock Style="{StaticResource Note}"
-                           Text="windows 10 mobile mixes all app audio; bit-perfect or exclusive output is not available." />
+                           Text="windows 10 mobile picks the output: connect a headset to switch. it mixes all app audio, so bit-perfect or exclusive output is not available." />
 
                 <TextBlock Text="STREAM" Style="{StaticResource SectionHead}" />
                 <StackPanel x:Name="StreamRows" />
