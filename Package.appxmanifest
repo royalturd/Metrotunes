@@ -6,7 +6,7 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   IgnorableNamespaces="uap mp uap3">
 
-  <Identity Name="royalturd.MetroTunes" Publisher="CN=MetroHub" Version="1.1.0.0" />
+  <Identity Name="royalturd.MetroTunes" Publisher="CN=MetroHub" Version="1.1.1.2" />
 
   <mp:PhoneIdentity PhoneProductId="8f2a6c41-3d9e-4b7a-a51c-6e0d2f9b3c74" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
@@ -41,12 +41,31 @@
         </uap:DefaultTile>
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#FF2E80" />
       </uap:VisualElements>
-    </Application>
+      <Extensions>
+        <!-- Required by removableStorage (SD card); also offers MetroTunes under "open with". -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="music">
+            <uap:DisplayName>music</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType ContentType="audio/mpeg">.mp3</uap:FileType>
+              <uap:FileType>.m4a</uap:FileType>
+              <uap:FileType>.aac</uap:FileType>
+              <uap:FileType>.wma</uap:FileType>
+              <uap:FileType>.wav</uap:FileType>
+              <uap:FileType>.flac</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>    </Application>
   </Applications>
 
   <Capabilities>
     <Capability Name="internetClient" />
     <!-- Keeps audio playing with the screen off (single-process background audio, 1607+). -->
     <uap3:Capability Name="backgroundMediaPlayback" />
+    <!-- Phone music: the Music library and the SD card through the broker. On an interop-unlocked
+         phone System.IO also reaches the rest of public storage (LocalMusic). -->
+    <uap:Capability Name="musicLibrary" />
+    <uap:Capability Name="removableStorage" />
   </Capabilities>
 </Package>

@@ -280,6 +280,13 @@ namespace MetroTunes
             if (t.VideoId == _lyricsFor) return;
             var id = t.VideoId;
             _lyricsFor = id;
+            // Phone songs: lyrics of the YouTube Music song they matched (LocalMusic).
+            var lyricsId = id;
+            if (LocalMusic.IsLocal(t))
+            {
+                var s = LocalMusic.Find(LocalMusic.PathOf(t));
+                lyricsId = s != null && s.Matched ? s.MatchId : t.MatchId;
+            }
             _hasLyrics = false;
             LyricsText.Text = "";
             LyricsSource.Text = "";
@@ -288,8 +295,12 @@ namespace MetroTunes
 
             Lyrics lyrics = null;
             string error = null;
-            try { lyrics = await Music.LyricsAsync(id); }
-            catch (Exception ex) { error = Ui.Message(ex); }
+            if (string.IsNullOrEmpty(lyricsId)) { }   // unmatched phone song: "no lyrics"
+            else
+            {
+                try { lyrics = await Music.LyricsAsync(lyricsId); }
+                catch (Exception ex) { error = Ui.Message(ex); }
+            }
             if (_lyricsFor != id) return;   // the song changed while loading
 
             _hasLyrics = lyrics != null;
@@ -325,7 +336,7 @@ namespace MetroTunes
             MoreFromArtist.Visibility = Ui.Show(t != null && (!string.IsNullOrEmpty(t.ArtistId) || !string.IsNullOrWhiteSpace(t.Artist)));
             ArtistMenu.IsEnabled = MoreFromArtist.Visibility == Visibility.Visible;
             RefreshMenu.IsEnabled = t != null;
-            PinMenu.IsEnabled = t != null && !string.IsNullOrEmpty(t.VideoId);
+            PinMenu.IsEnabled = t != null && !string.IsNullOrEmpty(t.VideoId) && !LocalMusic.IsLocal(t);
             AlbumLink.Visibility = Ui.Show(t != null && !string.IsNullOrEmpty(t.AlbumId));
             AlbumName.Text = t == null ? "" : (t.Album ?? "");
             AboutEmpty.Visibility = Ui.Show(MoreFromArtist.Visibility == Visibility.Collapsed
@@ -585,6 +596,8 @@ namespace MetroTunes
             var t = Player.Instance.Current;
             string r = null;
             if (t != null) Ratings.TryGetValue(t.VideoId, out r);
+            // Thumbs rate the YouTube song; a phone song has none to rate.
+            LikeButton.IsEnabled = DislikeButton.IsEnabled = !LocalMusic.IsLocal(t);
             // updowncontrol.xaml states: the chosen thumb's circle fills with the accent at full
             // opacity; otherwise it is black at 0.2.
             var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
@@ -601,7 +614,7 @@ namespace MetroTunes
         private async void Rate(string rating)
         {
             var t = Player.Instance.Current;
-            if (t == null) return;
+            if (t == null || LocalMusic.IsLocal(t)) return;
             string cur;
             Ratings.TryGetValue(t.VideoId, out cur);
             var next = cur == rating ? "none" : rating;

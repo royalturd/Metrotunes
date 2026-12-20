@@ -199,7 +199,10 @@ namespace MetroTunes.Services
         private async Task AppendRadioAsync(Track seed, int gen)
         {
             List<Track> radio;
-            try { radio = await Music.RadioAsync(seed.VideoId); }
+            // Phone songs radio from the YouTube Music song they matched, when there is one.
+            var radioId = LocalMusic.IsLocal(seed) ? seed.MatchId : seed.VideoId;
+            if (string.IsNullOrEmpty(radioId)) { Raise(); return; }
+            try { radio = await Music.RadioAsync(radioId); }
             catch (Exception ex)
             {
                 Debug.WriteLine("RadioAsync failed: " + ex.Message);
@@ -216,7 +219,7 @@ namespace MetroTunes.Services
                 int added = 0;
                 foreach (var t in radio)
                 {
-                    if (t == null || string.IsNullOrEmpty(t.VideoId) || t.VideoId == seed.VideoId) continue;
+                    if (t == null || string.IsNullOrEmpty(t.VideoId) || t.VideoId == seed.VideoId || t.VideoId == radioId) continue;
                     var item = CreateItem(t);
                     _queue.Add(t);
                     _items.Add(item);
@@ -410,6 +413,7 @@ namespace MetroTunes.Services
             props.MusicProperties.AlbumTitle = t.Album ?? "";
             var thumb = Ui.Img(t.ThumbUrl);
             if (thumb != null) props.Thumbnail = RandomAccessStreamReference.CreateFromUri(thumb);
+            else if (LocalMusic.IsLocal(t)) props.Thumbnail = RandomAccessStreamReference.CreateFromUri(new Uri("ms-appx:///Assets/mr/DefaultArtwork300.png"));
             item.ApplyDisplayProperties(props);
             return item;
         }
@@ -419,6 +423,13 @@ namespace MetroTunes.Services
             var deferral = args.GetDeferral();
             try
             {
+                if (sender.Token.StartsWith(LocalMusic.Prefix, StringComparison.Ordinal))
+                {
+                    // A song on the phone: hand the player the file itself.
+                    var path = sender.Token.Substring(LocalMusic.Prefix.Length);
+                    args.SetStream(await LocalMusic.OpenAsync(path), LocalMusic.MimeOf(path));
+                    return;
+                }
                 var uri = await Streams.ResolveAsync(sender.Token);
                 if (uri != null) args.SetUri(uri);
             }

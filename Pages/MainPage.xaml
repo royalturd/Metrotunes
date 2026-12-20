@@ -356,6 +356,11 @@
                 </Grid>
             </PivotItem>
 
+            <!-- local music: songs on the phone and the sd card (PhoneMusicView, LocalMusic) -->
+            <PivotItem Header="local music">
+                <local:PhoneMusicView x:Name="LocalView" />
+            </PivotItem>
+
             <!-- search: 318 px accent box with the search button inside on the right, recent searches below -->
             <PivotItem Header="search">
                 <Grid>

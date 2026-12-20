@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Local music** section on home: songs, artists, albums and a folder browser for the music on
+  the phone and the SD card, with shuffle all, open file (play a file from anywhere) and rescan.
+- New files show up on their own: the phone is rescanned every 45 seconds while the app is open
+  and whenever it comes back to the front.
+- **Automatic metadata**: phone songs are matched on YouTube Music in the background. A match
+  fills in only what the file is missing (title, artist, album, album art) and brings lyrics and
+  "refresh mix" to phone songs. Matches are saved, so they work offline. Press and hold a song to
+  undo the match or match it again.
+- Tags are read from the files themselves (ID3v1/v2, with embedded or cover.jpg art); artist lists
+  such as "A/B" show as "A, B".
+- On a phone whose filesystem is open to apps (interop unlock with full filesystem access), the
+  whole of public storage and the SD card are scanned, not only the Music folder.
 ## 1.1.0 (2026-12-17)
 
 ### Added

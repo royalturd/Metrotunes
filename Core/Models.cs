@@ -13,6 +13,8 @@ namespace MetroTunes.Core
         public string AlbumId { get; set; }     // browseId (MPRE...), may be null
         public string ThumbUrl { get; set; }    // square art, ~226px or larger, may be null
         public int Duration { get; set; }       // seconds, 0 if unknown
+        /// <summary>Phone songs (VideoId "local:path"): the YouTube Music song they matched, for lyrics and radio.</summary>
+        public string MatchId { get; set; }
 
         public string DurationText =>
             Duration <= 0 ? "" : (Duration / 60) + ":" + (Duration % 60).ToString("00");

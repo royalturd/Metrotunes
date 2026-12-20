@@ -1,0 +1,23 @@
+<Page
+    x:Class="MetroTunes.PhoneMusicPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
+    Background="Black">
+
+    <!-- One artist, album or folder of the phone's music (home's "local music" shows it all) -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="45" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <local:TopBar x:Name="Bar" Text="local music" />
+
+        <TextBlock x:Name="TitleText" Grid.Row="1" FontFamily="{StaticResource FontLight}" FontSize="40"
+                   TextTrimming="CharacterEllipsis" Margin="12,6,12,6" />
+
+        <local:PhoneMusicView x:Name="View" Grid.Row="2" Margin="12,0,12,0" />
+    </Grid>
+</Page>

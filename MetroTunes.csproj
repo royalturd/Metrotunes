@@ -76,6 +76,13 @@
     <Compile Include="Services\LiveTile.cs" />
     <Compile Include="Services\Nav.cs" />
     <Compile Include="Services\Motion.cs" />
+    <Compile Include="Core\LocalMusic.cs" />
+    <Compile Include="Pages\PhoneMusicView.xaml.cs">
+      <DependentUpon>PhoneMusicView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PhoneMusicPage.xaml.cs">
+      <DependentUpon>PhoneMusicPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Pages\AudioInfoPage.xaml.cs">
       <DependentUpon>AudioInfoPage.xaml</DependentUpon>
     </Compile>
@@ -123,6 +130,14 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\NowPlayingPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PhoneMusicView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PhoneMusicPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

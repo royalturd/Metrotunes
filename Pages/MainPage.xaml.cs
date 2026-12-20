@@ -15,7 +15,7 @@ namespace MetroTunes
 {
     public sealed partial class MainPage : Page
     {
-        private const int PlayIndex = 0, MixesIndex = 1, MyMusicIndex = 2, SearchIndex = 3;
+        private const int PlayIndex = 0, MixesIndex = 1, MyMusicIndex = 2, LocalIndex = 3, SearchIndex = 4;
 
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private readonly DispatcherTimer _flipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };

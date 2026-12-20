@@ -165,7 +165,11 @@ namespace MetroTunes.Services
             byte[] px = null;
             try
             {
-                var buf = await Http.Client.GetBufferAsync(Ui.Img(url));
+                var uri = Ui.Img(url);
+                // Phone songs keep their art in LocalFolder (ms-appdata), which HttpClient can't read.
+                var buf = uri.Scheme == "ms-appdata"
+                    ? await Windows.Storage.FileIO.ReadBufferAsync(await Windows.Storage.StorageFile.GetFileFromApplicationUriAsync(uri))
+                    : await Http.Client.GetBufferAsync(uri);
                 using (var ms = new InMemoryRandomAccessStream())
                 {
                     await ms.WriteAsync(buf);
