@@ -31,6 +31,24 @@
                 <TextBlock Style="{StaticResource NormalText}" Foreground="White" Opacity="0.7" Margin="0,18,0,0"
                            TextWrapping="Wrap" TextTrimming="None"
                            Text="when a switch is off, songs stream in low quality on that connection. the change applies from the next song." />
+                <!-- playback: gapless and crossfade (PlaybackSettings) -->
+                <TextBlock Text="PLAYBACK" Foreground="{StaticResource MixAccentBrush}" FontSize="12" FontWeight="Bold"
+                           CharacterSpacing="120" Margin="0,30,0,0" />
+                <ToggleSwitch x:Name="GaplessSwitch" Header="gapless playback" OnContent="on" OffContent="off"
+                              Margin="0,10,0,0" Toggled="Gapless_Toggled" />
+                <TextBlock Style="{StaticResource NormalText}" Foreground="White" Opacity="0.7" Margin="0,4,0,0"
+                           TextWrapping="Wrap" TextTrimming="None"
+                           Text="no silence between songs: the next one opens before this one ends." />
+                <Grid Margin="0,22,0,0">
+                    <TextBlock Text="crossfade" Style="{StaticResource NormalText}" Foreground="White" Margin="0" />
+                    <TextBlock x:Name="CrossfadeText" Style="{StaticResource NormalText}" Foreground="White" Margin="0"
+                               HorizontalAlignment="Right" />
+                </Grid>
+                <Slider x:Name="CrossfadeSlider" Minimum="0" Maximum="12" StepFrequency="1" SmallChange="1"
+                        Margin="0,4,0,0" ValueChanged="Crossfade_Changed" />
+                <TextBlock Style="{StaticResource NormalText}" Foreground="White" Opacity="0.7" Margin="0"
+                           TextWrapping="Wrap" TextTrimming="None"
+                           Text="blend the end of a song into the next. albums and folders played in order stay gapless." />
             </StackPanel>
         </ScrollViewer>
     </Grid>

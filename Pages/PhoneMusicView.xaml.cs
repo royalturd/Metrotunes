@@ -233,10 +233,12 @@ namespace MetroTunes
 
         // ------------------------------------------------------------------ actions
 
-        private static void Play(List<LocalSong> songs, int start, bool shuffle = false)
+        private void Play(List<LocalSong> songs, int start, bool shuffle = false)
         {
             if (songs.Count == 0) return;
-            Player.Instance.Play(songs.Select(s => s.ToTrack()).ToList(), start, shuffle);
+            // an album or folder in order stays gapless (no crossfade)
+            bool inOrder = _args != null && (_args.Kind == "album" || _args.Kind == "folder");
+            Player.Instance.Play(songs.Select(s => s.ToTrack()).ToList(), start, shuffle, inOrder);
         }
 
         /// <summary>The songs the play and shuffle links act on.</summary>

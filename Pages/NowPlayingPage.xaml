@@ -40,6 +40,7 @@
                 <AppBarButton x:Name="RefreshMenu" Label="refresh mix" Click="RefreshMix_Click" />
                 <AppBarButton x:Name="PinMenu" Label="pin to start" Click="Pin_Click" />
                 <AppBarButton x:Name="ArtistMenu" Label="more from this artist" Click="MoreFromArtist_Click" />
+                <AppBarButton x:Name="SleepMenu" Label="sleep timer" Click="Sleep_Click" />
                 <AppBarButton x:Name="DelayMenu" Label="screensaver after: 30 sec" Click="Delay_Click" />
                 <AppBarButton Label="audio settings" Click="AudioSettings_Click" />
                 <AppBarButton Label="audio info" Click="AudioInfo_Click" />
@@ -84,6 +85,10 @@
                                            TextTrimming="WordEllipsis" />
                                 <TextBlock x:Name="SongArtist" Style="{StaticResource NormalText}" Foreground="White"
                                            MaxWidth="169.5" HorizontalAlignment="Left" Margin="9,-3,0,0" />
+                                <!-- sleep timer countdown; tap to change it -->
+                                <TextBlock x:Name="SleepText" Style="{StaticResource SmallText}"
+                                           Foreground="{StaticResource MixAccentBrush}" Margin="9,6,0,0"
+                                           Visibility="Collapsed" Tapped="SleepText_Tapped" />
                                 <TextBlock x:Name="RateStatus" Style="{StaticResource SmallText}" TextWrapping="Wrap"
                                            MaxWidth="169.5" Margin="9,3,0,0" Visibility="Collapsed" />
                             </StackPanel>

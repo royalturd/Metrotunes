@@ -197,6 +197,7 @@ namespace MetroTunes
             var pos = p.Position;
             if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
             LenText.Text = Ui.Time(len);
+            PaintSleep();
             if (_scrubbing) return;   // the finger sets the time while dragging
             PosText.Text = Ui.Time(pos);
             Progress.Value = len > TimeSpan.Zero ? Math.Min(100, 100 * pos.TotalSeconds / len.TotalSeconds) : 0;
@@ -487,6 +488,58 @@ namespace MetroTunes
         /// </summary>
         private void Delay_Click(object sender, RoutedEventArgs e)
         {
+            var current = (int)Screensaver.IdleDelay.TotalSeconds;
+            var choices = new List<Tuple<string, bool, Action>>();
+            foreach (var secs in Screensaver.DelayChoices)
+            {
+                var d = TimeSpan.FromSeconds(secs);
+                choices.Add(Tuple.Create(secs < 60 ? secs + " seconds" : (secs / 60) + (secs == 60 ? " minute" : " minutes"),
+                    secs == current, (Action)(() => { Screensaver.IdleDelay = d; PaintScreensaver(); })));
+            }
+            ShowSheet(null, choices);
+        }
+
+        // ---------------------------------------------------------------- sleep timer
+
+        private static readonly int[] SleepMinutes = { 15, 30, 45, 60 };
+        private int _sleepChoice;   // minutes last picked, for the highlight (-1: end of song)
+
+        private void Sleep_Click(object sender, RoutedEventArgs e)
+        {
+            var p = Player.Instance;
+            var choices = new List<Tuple<string, bool, Action>>
+            {
+                Tuple.Create("off", !p.SleepSet, (Action)(() => { p.SetSleep(null, false); PaintSleep(); })),
+            };
+            foreach (var m in SleepMinutes)
+            {
+                int min = m;
+                choices.Add(Tuple.Create(min == 60 ? "1 hour" : min + " minutes", p.SleepAt.HasValue && _sleepChoice == min,
+                    (Action)(() => { _sleepChoice = min; p.SetSleep(TimeSpan.FromMinutes(min), false); PaintSleep(); })));
+            }
+            choices.Add(Tuple.Create("end of this song", p.SleepEndOfSong,
+                (Action)(() => { _sleepChoice = -1; p.SetSleep(null, true); PaintSleep(); })));
+            ShowSheet("SLEEP TIMER", choices);
+        }
+
+        private void SleepText_Tapped(object sender, Windows.UI.Xaml.Input.TappedRoutedEventArgs e) => Sleep_Click(sender, null);
+
+        private void PaintSleep()
+        {
+            var p = Player.Instance;
+            var left = p.SleepLeft;
+            SleepText.Visibility = Ui.Show(left.HasValue);
+            SleepMenu.Label = left.HasValue ? "sleep timer: on" : "sleep timer";
+            if (!left.HasValue) return;
+            SleepText.Text = "\u263E " + (p.SleepEndOfSong ? "sleep after this song" : "sleep in " + Ui.Time(left.Value));
+        }
+
+        /// <summary>
+        /// A bottom sheet of choices in the app bar's own colour, the current one in the accent;
+        /// tapping outside closes it.
+        /// </summary>
+        private void ShowSheet(string header, List<Tuple<string, bool, Action>> choices)
+        {
             CloseDelaySheet();
             var bounds = Window.Current.Bounds;
             var list = new StackPanel
@@ -495,24 +548,32 @@ namespace MetroTunes
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Padding = new Thickness(0, 14, 0, 18),
             };
-            var current = (int)Screensaver.IdleDelay.TotalSeconds;
-            foreach (var secs in Screensaver.DelayChoices)
+            if (header != null)
+                list.Children.Add(new TextBlock
+                {
+                    Text = header,
+                    FontSize = 11,
+                    FontWeight = Windows.UI.Text.FontWeights.Bold,
+                    CharacterSpacing = 120,
+                    Padding = new Thickness(18, 0, 18, 4),
+                    Foreground = (Brush)Application.Current.Resources["MixAccentBrush"],
+                });
+            foreach (var c in choices)
             {
-                var d = TimeSpan.FromSeconds(secs);
+                var pick = c.Item3;
                 var item = new TextBlock
                 {
-                    Text = secs < 60 ? secs + " seconds" : (secs / 60) + (secs == 60 ? " minute" : " minutes"),
+                    Text = c.Item1,
                     FontSize = 20,
                     Padding = new Thickness(18, 9, 18, 9),
-                    Foreground = secs == current
+                    Foreground = c.Item2
                         ? (Brush)Application.Current.Resources["MixAccentBrush"]
                         : new SolidColorBrush(Windows.UI.Colors.White),
                 };
                 item.Tapped += (s, a) =>
                 {
                     a.Handled = true;
-                    Screensaver.IdleDelay = d;
-                    PaintScreensaver();
+                    pick();
                     CloseDelaySheet(true);
                 };
                 list.Children.Add(item);

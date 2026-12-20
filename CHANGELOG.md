@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- **Sleep timer** in the now-playing menu: 15, 30 or 45 minutes, 1 hour, or the end of this song.
+  Now playing counts down ("sleep in 23:41", tap to change); the music fades out over the last
+  10 seconds, then pauses. It keeps running with the screen off.
+- **Gapless playback** (audio settings, on by default): the next song opens 30 seconds early, so
+  there is no silence between songs.
+- **Crossfade** (audio settings, off to 12 seconds): the end of a song blends into the next, and
+  next and previous fade quickly instead of cutting. Albums and folders played in order stay gapless.
 - **Local music** section on home: songs, artists, albums and a folder browser for the music on
   the phone and the SD card, with shuffle all, open file (play a file from anywhere) and rescan.
 - New files show up on their own: the phone is rescanned every 45 seconds while the app is open

@@ -18,6 +18,26 @@ namespace MetroTunes.Services
     /// Queue and Index are always in play order: with Shuffle on they follow
     /// MediaPlaybackList.ShuffledItems, otherwise MediaPlaybackList.Items.
     /// </summary>
+    /// <summary>Gapless playback and crossfade (audio settings).</summary>
+    public static class PlaybackSettings
+    {
+        private const string GaplessKey = "gapless", CrossfadeKey = "crossfade";
+
+        /// <summary>Open the next song early so there is no silence between songs. On by default.</summary>
+        public static bool Gapless
+        {
+            get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[GaplessKey] as bool? ?? true; }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[GaplessKey] = value; }
+        }
+
+        /// <summary>Seconds one song blends into the next; 0 is off (the default), at most 12.</summary>
+        public static int CrossfadeSeconds
+        {
+            get { var v = Windows.Storage.ApplicationData.Current.LocalSettings.Values[CrossfadeKey] as int? ?? 0; return Math.Max(0, Math.Min(12, v)); }
+            set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[CrossfadeKey] = Math.Max(0, Math.Min(12, value)); }
+        }
+    }
+
     public sealed class Player
     {
         public static Player Instance { get; } = new Player();
@@ -123,6 +143,7 @@ namespace MetroTunes.Services
             get { var l = _list; return l != null && l.ShuffleEnabled; }
             set
             {
+                StopFade();   // before _gate: the tick takes _fxGate, then _gate
                 lock (_gate)
                 {
                     if (_list == null || _list.ShuffleEnabled == value) return;
@@ -152,6 +173,7 @@ namespace MetroTunes.Services
         {
             // CanSeek can still be true while the next item is opening; setting Position then
             // throws E_FAIL. A failed seek just leaves the song where it is.
+            StopFade();
             try
             {
                 if (_mp.PlaybackSession.CanSeek) _mp.PlaybackSession.Position = t;
@@ -164,8 +186,12 @@ namespace MetroTunes.Services
 
         public void Play(IList<Track> tracks, int start) => Play(tracks, start, false);
 
-        public void Play(IList<Track> tracks, int start, bool shuffle)
+        public void Play(IList<Track> tracks, int start, bool shuffle) => Play(tracks, start, shuffle, false);
+
+        /// <summary>inOrder: an album or folder played in order, kept gapless (no crossfade).</summary>
+        public void Play(IList<Track> tracks, int start, bool shuffle, bool inOrder)
         {
+            _inOrder = inOrder && !shuffle;
             if (tracks == null || tracks.Count == 0) return;
             var startTrack = start >= 0 && start < tracks.Count ? tracks[start] : null;
             var q = new List<Track>(tracks.Count);
@@ -192,6 +218,7 @@ namespace MetroTunes.Services
         public void PlayRadio(Track seed)
         {
             if (seed == null || string.IsNullOrEmpty(seed.VideoId)) return;
+            _inOrder = false;
             int gen = StartList(new List<Track> { seed }, 0);
             var ignored = AppendRadioAsync(seed, gen);
         }
@@ -243,7 +270,7 @@ namespace MetroTunes.Services
         public void Toggle()
         {
             if (_list == null) return;
-            if (_mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) _mp.Pause();
+            if (_mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) { StopFade(); _mp.Pause(); }
             else _mp.Play();
         }
 
@@ -251,8 +278,11 @@ namespace MetroTunes.Services
         {
             var l = _list;
             if (l == null || !(_index + 1 < _snapshot.Count || _repeat)) return;
-            try { l.MoveNext(); }
-            catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: next failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
+            SkipFaded(() =>
+            {
+                try { l.MoveNext(); }
+                catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: next failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
+            });
         }
 
         public void Previous()
@@ -262,8 +292,11 @@ namespace MetroTunes.Services
             if (_mp.PlaybackSession.Position > TimeSpan.FromSeconds(3) || _index <= 0) Seek(TimeSpan.Zero);
             else
             {
-                try { l.MovePrevious(); }
-                catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: previous failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
+                SkipFaded(() =>
+                {
+                    try { l.MovePrevious(); }
+                    catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: previous failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); }
+                });
             }
         }
 
@@ -278,6 +311,7 @@ namespace MetroTunes.Services
                 if (l == null || index < 0 || index >= _order.Count) return;
                 itemIndex = _order[index];
             }
+            StopFade();
             try { l.MoveTo((uint)itemIndex); }
             catch (Exception ex) { MetroTunes.ErrorLog.Note("playback: jump failed: " + ex.Message + " (0x" + ex.HResult.ToString("X8") + ")"); return; }
             _mp.Play();
@@ -335,6 +369,7 @@ namespace MetroTunes.Services
         {
             if (sender.PlaybackState == MediaPlaybackState.Playing)
             {
+                if (PlaybackSettings.CrossfadeSeconds > 0) EnsureTick();
                 _listEnded = false;
                 _failStreak = 0;
                 Track now = null;
@@ -362,7 +397,10 @@ namespace MetroTunes.Services
         {
             int gen;
             var items = new List<MediaPlaybackItem>(q.Count);
+            StopFade();
             var list = new MediaPlaybackList { MaxPlayedItemsToKeepOpen = 2, AutoRepeatEnabled = _repeat };
+            // Gapless: open (and for YouTube, resolve) the next song 30 seconds early.
+            if (PlaybackSettings.Gapless || PlaybackSettings.CrossfadeSeconds > 0) list.MaxPrefetchTime = TimeSpan.FromSeconds(30);
             foreach (var t in q)
             {
                 var item = CreateItem(t);
@@ -480,6 +518,244 @@ namespace MetroTunes.Services
             if (cur != null && ReferenceEquals(cur, args.Item) && more)
                 sender.MoveNext();
             Raise();
+        }
+
+        // ---------------------------------------------------------------- sleep timer, crossfade
+        //
+        // One 100 ms tick drives both. Volume is _sleepGain x the crossfade gain of each player.
+        //
+        // Crossfade: Windows plays one item at a time, so near the end of a song a second player
+        // (_b, no media controls) opens the next song and fades in while this one fades out. When
+        // the list itself reaches that song, it is moved to _b's position and _b is let go, so the
+        // queue, media controls and everything else keep running on _mp alone.
+
+        private readonly object _fxGate = new object();
+        private Windows.System.Threading.ThreadPoolTimer _tick;
+        private double _sleepGain = 1, _gainA = 1, _gainB;
+        private enum Fx { None, Waiting, Fading, Handoff }
+        private Fx _fx;
+        private MediaPlayer _b;
+        private bool _bReady;
+        private MediaPlaybackItem _fadeFrom;
+        private DateTime _fadeStart, _handoffAt;
+        private double _fadeLen;
+        private bool _inOrder;                      // album or folder played in order: stay gapless
+        private MediaPlaybackItem _sleepItem;
+
+        /// <summary>When the sleep timer stops the music (UTC), or null.</summary>
+        public DateTime? SleepAt { get; private set; }
+        /// <summary>The sleep timer stops the music at the end of the song playing now.</summary>
+        public bool SleepEndOfSong { get; private set; }
+        public bool SleepSet => SleepAt.HasValue || SleepEndOfSong;
+
+        /// <summary>Time until the sleep timer stops the music, or null when it is off.</summary>
+        public TimeSpan? SleepLeft
+        {
+            get
+            {
+                if (SleepAt.HasValue) { var l = SleepAt.Value - DateTime.UtcNow; return l < TimeSpan.Zero ? TimeSpan.Zero : l; }
+                if (SleepEndOfSong) { var l = Length - Position; return l < TimeSpan.Zero ? TimeSpan.Zero : l; }
+                return null;
+            }
+        }
+
+        /// <summary>Stops the music after a time, at the end of the song (endOfSong), or never (both off).</summary>
+        public void SetSleep(TimeSpan? after, bool endOfSong)
+        {
+            lock (_fxGate)
+            {
+                SleepAt = after.HasValue ? DateTime.UtcNow + after.Value : (DateTime?)null;
+                SleepEndOfSong = endOfSong && !after.HasValue;
+                _sleepItem = SleepEndOfSong ? _list?.CurrentItem : null;
+                _sleepGain = 1;
+                if (SleepEndOfSong) CancelFade();   // the song should end, not blend into the next
+                ApplyVolume();
+            }
+            EnsureTick();
+            Raise();
+        }
+
+        private void EnsureTick()
+        {
+            lock (_fxGate)
+            {
+                if (_tick != null) return;
+                _tick = Windows.System.Threading.ThreadPoolTimer.CreatePeriodicTimer(t => Tick(), TimeSpan.FromMilliseconds(100));
+            }
+        }
+
+        private void Tick()
+        {
+            bool raise = false;
+            lock (_fxGate)
+            {
+                try
+                {
+                    raise = SleepTick();
+                    FadeTick();
+                }
+                catch (Exception ex) { Debug.WriteLine("player tick: " + ex.Message); CancelFade(); }
+
+                bool busy = SleepSet || _fx != Fx.None
+                    || (PlaybackSettings.CrossfadeSeconds > 0 && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
+                if (!busy && _tick != null) { _tick.Cancel(); _tick = null; }
+            }
+            if (raise) Raise();
+        }
+
+        /// <summary>Fades the last 10 seconds, then pauses. True when it stopped the music.</summary>
+        private bool SleepTick()
+        {
+            if (!SleepSet) return false;
+            bool ended = SleepEndOfSong && _list != null && _sleepItem != null && !ReferenceEquals(_list.CurrentItem, _sleepItem);
+            var left = SleepLeft ?? TimeSpan.Zero;
+            if (ended || left <= TimeSpan.FromMilliseconds(100))
+            {
+                SleepAt = null;
+                SleepEndOfSong = false;
+                _sleepItem = null;
+                CancelFade();
+                _mp.Pause();
+                if (ended) { try { _mp.PlaybackSession.Position = TimeSpan.Zero; } catch (Exception) { } }
+                _sleepGain = 1;
+                ApplyVolume();
+                return true;
+            }
+            var g = left.TotalSeconds < 10 ? left.TotalSeconds / 10 : 1;
+            if (Math.Abs(g - _sleepGain) > 0.005) { _sleepGain = g; ApplyVolume(); }
+            return false;
+        }
+
+        private void FadeTick()
+        {
+            int cf = PlaybackSettings.CrossfadeSeconds;
+            var l = _list;
+            if (l == null) { CancelFade(); return; }
+            var ses = _mp.PlaybackSession;
+            var cur = l.CurrentItem;
+
+            switch (_fx)
+            {
+                case Fx.None:
+                {
+                    if (cf <= 0 || SleepEndOfSong || (_inOrder && !l.ShuffleEnabled)) return;
+                    if (ses.PlaybackState != MediaPlaybackState.Playing) return;
+                    var len = ses.NaturalDuration;
+                    if (len < TimeSpan.FromSeconds(cf * 3)) return;
+                    var left = len - ses.Position;
+                    if (left > TimeSpan.FromSeconds(cf + 4) || left < TimeSpan.FromSeconds(1)) return;
+                    var next = NextTrack();
+                    if (next == null) return;
+                    // open the next song in the second player, silent and paused, a few seconds early
+                    _b = new MediaPlayer { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media, Volume = 0 };
+                    _b.CommandManager.IsEnabled = false;
+                    _bReady = false;
+                    var b = _b;
+                    b.MediaOpened += (s, e) => { _bReady = true; };
+                    b.MediaFailed += (s, e) => { lock (_fxGate) { if (_b == b) CancelFade(); } };
+                    b.Source = CreateItem(next);
+                    _fadeFrom = cur;
+                    _gainB = 0;
+                    _fx = Fx.Waiting;
+                    return;
+                }
+                case Fx.Waiting:
+                {
+                    if (!ReferenceEquals(cur, _fadeFrom)) { CancelFade(); return; }   // ended before the next one opened
+                    var left = ses.NaturalDuration - ses.Position;
+                    if (!_bReady || left > TimeSpan.FromSeconds(cf)) return;
+                    _fadeStart = DateTime.UtcNow;
+                    _fadeLen = Math.Max(1, left.TotalSeconds);
+                    _b.Play();
+                    _fx = Fx.Fading;
+                    return;
+                }
+                case Fx.Fading:
+                {
+                    var f = Math.Min(1, (DateTime.UtcNow - _fadeStart).TotalSeconds / _fadeLen);
+                    _gainA = 1 - f;
+                    _gainB = f;
+                    if (!ReferenceEquals(cur, _fadeFrom))
+                    {
+                        // the list moved on to the song _b is playing: line _mp up with _b, silently
+                        _gainA = 0;
+                        _gainB = 1;
+                        _fx = Fx.Handoff;
+                        _handoffAt = DateTime.MinValue;
+                    }
+                    ApplyVolume();
+                    return;
+                }
+                case Fx.Handoff:
+                {
+                    if (ses.PlaybackState != MediaPlaybackState.Playing) return;
+                    if (_handoffAt == DateTime.MinValue)
+                    {
+                        try { ses.Position = _b.PlaybackSession.Position + TimeSpan.FromMilliseconds(250); }
+                        catch (Exception) { }
+                        _handoffAt = DateTime.UtcNow;
+                        return;
+                    }
+                    if (DateTime.UtcNow - _handoffAt < TimeSpan.FromMilliseconds(300)) return;
+                    CancelFade();   // _mp back to full volume, _b let go
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The song after this one in play order (the first one again with repeat on).</summary>
+        private Track NextTrack()
+        {
+            lock (_gate)
+            {
+                if (_index + 1 < _snapshot.Count) return _snapshot[_index + 1];
+                return _repeat && _snapshot.Count > 1 ? _snapshot[0] : null;
+            }
+        }
+
+        /// <summary>Stops a crossfade in progress: the second player goes, this one plays at full volume.</summary>
+        private void CancelFade()
+        {
+            var b = _b;
+            _b = null;
+            _bReady = false;
+            _fx = Fx.None;
+            _fadeFrom = null;
+            _gainA = 1;
+            _gainB = 0;
+            if (b != null)
+            {
+                try { b.Pause(); b.Source = null; b.Dispose(); } catch (Exception) { }
+            }
+            ApplyVolume();
+        }
+
+        private void StopFade() { lock (_fxGate) CancelFade(); }
+
+        private void ApplyVolume()
+        {
+            try
+            {
+                _mp.Volume = Math.Max(0, Math.Min(1, _sleepGain * _gainA));
+                var b = _b;
+                if (b != null) b.Volume = Math.Max(0, Math.Min(1, _sleepGain * _gainB));
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>With crossfade on, next and previous fade out quickly and back in instead of cutting.</summary>
+        private async void SkipFaded(Action move)
+        {
+            StopFade();
+            if (PlaybackSettings.CrossfadeSeconds <= 0 || _mp.PlaybackSession.PlaybackState != MediaPlaybackState.Playing)
+            {
+                move();
+                return;
+            }
+            for (int i = 5; i >= 0; i--) { lock (_fxGate) { _gainA = i / 6.0; ApplyVolume(); } await Task.Delay(50); }
+            move();
+            await Task.Delay(150);
+            for (int i = 1; i <= 6; i++) { lock (_fxGate) { if (_fx == Fx.None) { _gainA = i / 6.0; ApplyVolume(); } } await Task.Delay(50); }
         }
 
         private void Raise()

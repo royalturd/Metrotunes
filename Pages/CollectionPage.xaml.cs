@@ -136,12 +136,12 @@ namespace MetroTunes
             if (_collection == null) return;
             var t = e.ClickedItem as Track;
             int i = _collection.Tracks.IndexOf(t);
-            if (i >= 0) Player.Instance.Play(_collection.Tracks, i);
+            if (i >= 0) Player.Instance.Play(_collection.Tracks, i, false, _args.Item.Kind == ItemKind.Album);
         }
 
         private void PlayAll_Click(object sender, RoutedEventArgs e)
         {
-            if (_collection != null && _collection.Tracks.Count > 0) Player.Instance.Play(_collection.Tracks, 0);
+            if (_collection != null && _collection.Tracks.Count > 0) Player.Instance.Play(_collection.Tracks, 0, false, _args.Item.Kind == ItemKind.Album);
         }
 
         private void Shuffle_Click(object sender, RoutedEventArgs e)
