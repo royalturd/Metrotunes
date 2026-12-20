@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-21)
 
 ### Added
 - **Sleep timer** in the now-playing menu: 15, 30 or 45 minutes, 1 hour, or the end of this song.
