@@ -34,6 +34,8 @@ namespace MetroTunes
             ScreensaverSwitch.IsOn = Screensaver.Enabled;
             DelayBox.IsEnabled = Screensaver.Enabled;
             DelayBox.SelectedIndex = Array.IndexOf(Screensaver.DelayChoices, (int)Screensaver.IdleDelay.TotalSeconds);
+            SaverLyricsSwitch.IsOn = Screensaver.ShowLyrics;
+            SaverLyricsSwitch.IsEnabled = Screensaver.Enabled;
             LockArtSwitch.IsOn = LockScreenArt.Enabled;
             BlurSwitch.IsOn = Backdrop.Blur;
             LocalSwitch.IsOn = LocalMusic.Allowed;
@@ -91,11 +93,17 @@ namespace MetroTunes
             CrossfadeText.Text = s == 0 ? "off" : s + " s";
         }
 
+        private void SaverLyrics_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) Screensaver.ShowLyrics = SaverLyricsSwitch.IsOn;
+        }
+
         private void Screensaver_Toggled(object sender, RoutedEventArgs e)
         {
             if (_loading) return;
             Screensaver.Enabled = ScreensaverSwitch.IsOn;
             DelayBox.IsEnabled = ScreensaverSwitch.IsOn;
+            SaverLyricsSwitch.IsEnabled = ScreensaverSwitch.IsOn;
         }
 
         private void Delay_Changed(object sender, SelectionChangedEventArgs e)

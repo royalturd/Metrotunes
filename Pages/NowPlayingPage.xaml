@@ -120,17 +120,21 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- Lyrics (ours, not MixRadio's): plain lyrics from YouTube Music above the song info,
-                         scrolled along with the song; the "…" menu turns them on and off. -->
+                    <!-- Lyrics (ours, not MixRadio's): lyrics from YouTube Music above the song info,
+                         the line being sung lit up, or scrolled along when they have no times; the "…" menu turns them on and off. -->
                     <Grid x:Name="LyricsPanel" Margin="18,9,63,162" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <ScrollViewer x:Name="LyricsScroll" VerticalScrollBarVisibility="Hidden">
-                            <TextBlock x:Name="LyricsText" FontFamily="{StaticResource FontNormal}" FontSize="17"
-                                       LineHeight="25" LineStackingStrategy="BlockLineHeight" Foreground="White"
-                                       TextWrapping="Wrap" Margin="0,0,0,48" />
+                            <Grid>
+                                <TextBlock x:Name="LyricsText" FontFamily="{StaticResource FontNormal}" FontSize="17"
+                                           LineHeight="25" LineStackingStrategy="BlockLineHeight" Foreground="White"
+                                           TextWrapping="Wrap" Margin="0,0,0,48" />
+                                <!-- timed lyrics: one TextBlock a line, the one being sung in the accent -->
+                                <StackPanel x:Name="LyricsLines" Margin="0,0,0,120" Visibility="Collapsed" />
+                            </Grid>
                         </ScrollViewer>
                         <TextBlock x:Name="LyricsSource" Grid.Row="1" Style="{StaticResource SmallText}" Foreground="White"
                                    Opacity="0.5" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />

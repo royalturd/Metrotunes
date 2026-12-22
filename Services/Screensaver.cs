@@ -56,6 +56,15 @@ namespace MetroTunes.Services
             }
         }
 
+        private const string LyricsKey = "screensaver_lyrics";
+
+        /// <summary>The "synced lyrics on the screensaver" setting, off by default.</summary>
+        public static bool ShowLyrics
+        {
+            get { return ApplicationData.Current.LocalSettings.Values[LyricsKey] as bool? ?? false; }
+            set { ApplicationData.Current.LocalSettings.Values[LyricsKey] = value; }
+        }
+
         /// <summary>The "screensaver after" setting: idle time before it shows, 30 seconds by default.</summary>
         public static TimeSpan IdleDelay
         {
@@ -228,6 +237,8 @@ namespace MetroTunes.Services
     ///      title in giant light type, with the play time top left.
     ///   2. Slanted slivers cut from the album art sliding diagonally across.
     ///   3. Big horizontal lines, light and bold, scrolling in alternate directions; one carries the time.
+    /// With the lyrics setting on and a song that has timed lyrics, the scenes keep to the top of the
+    /// screen and the line being sung stands on plain black below them, with the next one.
     /// Everything moves all the time (burn-in). Built in code; owned by Screensaver.
     /// </summary>
     internal sealed class ZuneScreen
@@ -239,6 +250,8 @@ namespace MetroTunes.Services
         private readonly Random _rnd = new Random();
         private readonly Popup _popup = new Popup { IsLightDismissEnabled = false };
         private readonly Grid _root = new Grid { Background = new SolidColorBrush(Colors.Black) };
+        private readonly Grid _stage = new Grid { IsHitTestVisible = false };   // holds the scenes, to size them together
+        private readonly Rectangle _edge = new Rectangle { VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         private readonly Grid[] _scenes = { new Grid(), new Grid(), new Grid() };
         private readonly DispatcherTimer _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private readonly DispatcherTimer _sceneTimer = new DispatcherTimer { Interval = SceneTime };
@@ -249,6 +262,8 @@ namespace MetroTunes.Services
         private readonly Brush _ink = new SolidColorBrush(Color.FromArgb(0xFF, 0xED, 0xEB, 0xF7));
 
         private double _w, _h, _scale;
+        private double _stageH;             // height of the scenes: all of it, or StageShare with lyrics
+        private const double StageShare = 0.7;
         private int _scene;
         private string _shownId;
         private string _timeText = "";
@@ -283,8 +298,24 @@ namespace MetroTunes.Services
                 s.IsHitTestVisible = false;
                 s.Opacity = 0;
                 s.Visibility = Visibility.Collapsed;
-                _root.Children.Add(s);
+                _stage.Children.Add(s);
             }
+            // Where the scenes end above the lyrics they fade into the black.
+            _edge.Fill = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(0, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(0, 0, 0, 0), Offset = 0 },
+                    new GradientStop { Color = Colors.Black, Offset = 1 },
+                },
+            };
+            _stage.Children.Add(_edge);
+            _stage.VerticalAlignment = VerticalAlignment.Top;
+            _root.Children.Add(_stage);
+            BuildLyrics();
+            SizeStage();
             _scenes[0].Opacity = 1;
             _scenes[0].Visibility = Visibility.Visible;
             _root.PointerPressed += (s, e) => { e.Handled = true; Screensaver.Dismiss(); };
@@ -299,6 +330,7 @@ namespace MetroTunes.Services
 
             _clock.Tick += (s, e) => OnClock();
             _sceneTimer.Tick += (s, e) => NextScene();
+            _lyricTimer.Tick += (s, e) => MarkLyric();
             _clock.Start();
             _sceneTimer.Start();
         }
@@ -308,10 +340,14 @@ namespace MetroTunes.Services
             Window.Current.SizeChanged -= OnSizeChanged;
             _clock.Stop();
             _sceneTimer.Stop();
+            _closed = true;
+            _lyricTimer.Stop();
+            _drift?.Stop();
             StopMotion();
             _popup.IsOpen = false;
             _popup.Child = null;
             _root.Children.Clear();
+            _stage.Children.Clear();
             try
             {
                 var view = ApplicationView.GetForCurrentView();
@@ -329,6 +365,8 @@ namespace MetroTunes.Services
             _root.Width = _w;
             _root.Height = _h;
             _root.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, _w, _h) };
+            SizeLyrics();
+            SizeStage();
             var t = Player.Instance.Current;
             if (t != null) Build(t);
         }
@@ -342,6 +380,96 @@ namespace MetroTunes.Services
             _shownId = t.VideoId;
             FillPool(t);
             Build(t);
+            LoadLyrics(t);
+        }
+
+        // ---------------------------------------------------------------- lyrics
+
+        private readonly DispatcherTimer _lyricTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        private readonly StackPanel _lyrics = new StackPanel { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top };
+        private readonly TextBlock _lineNow = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.WordEllipsis };
+        private readonly TextBlock _lineNext = new TextBlock { TextTrimming = TextTrimming.WordEllipsis, Opacity = 0.6 };
+        private Storyboard _drift;
+        private List<LyricLine> _lines;     // the song's timed lyrics, or null
+        private int _line = -2;             // the one shown; -1 is before the first
+        private bool _closed;
+
+        private void BuildLyrics()
+        {
+            _lineNow.FontFamily = _lineNext.FontFamily = Font("FontNormal");
+            _lineNow.FontWeight = Windows.UI.Text.FontWeights.Bold;
+            _lineNow.Foreground = (Brush)Application.Current.Resources["MixAccentBrush"];
+            _lineNext.Foreground = _ink;
+            _lyrics.Children.Add(_lineNow);
+            _lyrics.Children.Add(_lineNext);
+            var move = new TranslateTransform();
+            _lyrics.RenderTransform = move;
+            _root.Children.Add(_lyrics);
+            SizeLyrics();
+        }
+
+        private void SizeLyrics()
+        {
+            _lyrics.Margin = new Thickness(18, Math.Round(_h * (StageShare + 0.03)), 18, 0);
+            _lineNow.FontSize = Math.Round(_h * 0.045);
+            _lineNext.FontSize = Math.Round(_h * 0.03);
+            _lineNext.Margin = new Thickness(0, Math.Round(_h * 0.015), 0, 0);
+            // Slowly up and down, so the text never rests on the same pixels.
+            _drift?.Stop();
+            var a = Anim(_lyrics.RenderTransform, "Y", 0, _h * 0.025, 45);
+            a.AutoReverse = true;
+            _drift = new Storyboard();
+            _drift.Children.Add(a);
+            _drift.Begin();
+        }
+
+        /// <summary>Gives the scenes the whole screen, or the top of it when there are lyrics. True if that changed.</summary>
+        private bool SizeStage()
+        {
+            double h = _lines != null ? Math.Round(_h * StageShare) : _h;
+            _edge.Height = Math.Round(_h * 0.08);
+            _edge.Visibility = Ui.Show(_lines != null);
+            if (h == _stageH && _stage.Width == _w) return false;
+            _stageH = h;
+            _stage.Width = _w;
+            _stage.Height = h;
+            _stage.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, _w, h) };
+            return true;
+        }
+
+        private async void LoadLyrics(Track t)
+        {
+            _lyricTimer.Stop();
+            _lines = null;
+            _line = -2;
+            _lineNow.Text = _lineNext.Text = "";
+            if (!Screensaver.ShowLyrics) return;
+
+            List<LyricLine> lines = null;
+            try { lines = (await Music.LyricsForAsync(t))?.Lines; }
+            catch (Exception ex) { Debug.WriteLine("screensaver lyrics: " + ex.Message); }
+            if (_closed || _shownId != t.VideoId) return;   // closed, or the song changed while loading
+
+            _lines = lines;
+            if (SizeStage())
+            {
+                Build(t);
+                Fade(_stage, 0, 1, 800);
+            }
+            if (lines == null) return;
+            MarkLyric();
+            _lyricTimer.Start();
+        }
+
+        private void MarkLyric()
+        {
+            if (_lines == null) return;
+            int i = Lyrics.LineAt(_lines, Player.Instance.Position);
+            if (i == _line) return;
+            _line = i;
+            _lineNow.Text = i >= 0 ? _lines[i].Text : "";
+            _lineNext.Text = i + 1 < _lines.Count ? _lines[i + 1].Text : "";
+            Fade(_lineNow, 0.3, 1, 250);
         }
 
         // ---------------------------------------------------------------- scenes
@@ -365,19 +493,19 @@ namespace MetroTunes.Services
         private void BuildDiagonal(string title, string artist, string album)
         {
             // An oversized canvas turned about its centre, so the tilted rows reach every edge.
-            double cw = _w * 2.2, ch = _h * 1.4;
+            double cw = _w * 2.2, ch = _stageH * 1.4;
             var tilted = new Canvas
             {
                 Width = cw,
                 Height = ch,
-                Margin = new Thickness(-_w * 0.6, -_h * 0.2, -_w * 0.6, -_h * 0.2),
+                Margin = new Thickness(-_w * 0.6, -_stageH * 0.2, -_w * 0.6, -_stageH * 0.2),
                 RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
                 RenderTransform = new RotateTransform { Angle = Tilt },
             };
             _scenes[0].Children.Add(tilted);
 
-            double giant = Math.Round(_h * 0.42);
-            double mid = Math.Round(_h * 0.05);
+            double giant = Math.Round(_stageH * 0.42);
+            double mid = Math.Round(_stageH * 0.05);
             if (!string.IsNullOrEmpty(album))
                 Marquee(tilted, cw, ch * 0.30, 0.8, true, 28,
                     R(album + "   ", "FontBold", mid * 1.25));
@@ -390,7 +518,7 @@ namespace MetroTunes.Services
             var time = new TextBlock
             {
                 FontFamily = Font("FontLight"),
-                FontSize = Math.Round(_h * 0.072),
+                FontSize = Math.Round(_stageH * 0.072),
                 Foreground = _ink,
                 Opacity = 0.9,
                 Margin = new Thickness(14, 36, 0, 0),   // clear of the status bar if it shows
@@ -415,20 +543,20 @@ namespace MetroTunes.Services
                 var sliver = new Border
                 {
                     Width = len,
-                    Height = Math.Round(_h * heights[i]),
+                    Height = Math.Round(_stageH * heights[i]),
                     Background = ArtBrush(url, len),
                     RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
                 };
                 var move = new CompositeTransform { Rotation = Tilt };
                 sliver.RenderTransform = move;
                 Canvas.SetLeft(sliver, (_w - len) / 2);
-                Canvas.SetTop(sliver, _h * (0.1 + 0.18 * i));
+                Canvas.SetTop(sliver, _stageH * (0.1 + 0.18 * i));
                 host.Children.Add(sliver);
 
                 // Bottom left to top right along the tilt, each at its own pace and phase.
                 var sb = new Storyboard();
                 sb.Children.Add(Anim(move, "TranslateX", -_w * 1.2, _w * 1.2, secs[i]));
-                sb.Children.Add(Anim(move, "TranslateY", _h * 0.64, -_h * 0.64, secs[i]));
+                sb.Children.Add(Anim(move, "TranslateY", _stageH * 0.64, -_stageH * 0.64, secs[i]));
                 sb.Begin();
                 sb.Seek(TimeSpan.FromSeconds(secs[i] * _rnd.NextDouble()));
                 _motion.Add(sb);
@@ -440,8 +568,8 @@ namespace MetroTunes.Services
         {
             var host = new Canvas();
             _scenes[2].Children.Add(host);
-            double size = Math.Round(_h * 0.1);
-            double top = _h * 0.3, step = size * 1.03;
+            double size = Math.Round(_stageH * 0.1);
+            double top = _stageH * 0.3, step = size * 1.03;
             var who = string.IsNullOrEmpty(artist) ? title : artist;
             Marquee(host, _w, top, 0.9, true, 30, R(title + "  ", "FontLight", size));
             Marquee(host, _w, top + step, 1, false, 36,

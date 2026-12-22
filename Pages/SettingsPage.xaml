@@ -63,6 +63,8 @@
                               Toggled="Screensaver_Toggled" />
                 <ComboBox x:Name="DelayBox" Header="screensaver after" Margin="0,12,0,0" MinWidth="160"
                           SelectionChanged="Delay_Changed" />
+                <ToggleSwitch x:Name="SaverLyricsSwitch" Header="synced lyrics on the screensaver" OnContent="on" OffContent="off"
+                              Margin="0,18,0,0" Toggled="SaverLyrics_Toggled" />
                 <ToggleSwitch x:Name="LockArtSwitch" Header="art on the lock screen" OnContent="on" OffContent="off"
                               Margin="0,18,0,0" Toggled="LockArt_Toggled" />
                 <ToggleSwitch x:Name="BlurSwitch" Header="blur background" OnContent="on" OffContent="off"

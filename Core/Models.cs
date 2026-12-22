@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace MetroTunes.Core
@@ -64,10 +65,28 @@ namespace MetroTunes.Core
 
     public enum SearchFilter { All, Songs, Albums, Artists, Playlists }
 
-    /// <summary>Plain (untimed) lyrics and their credit line, e.g. "Source: LyricFind".</summary>
+    /// <summary>One line of timed lyrics.</summary>
+    public sealed class LyricLine
+    {
+        public TimeSpan Start { get; set; }
+        public string Text { get; set; }
+    }
+
+    /// <summary>Lyrics and their credit line, e.g. "Source: LyricFind".</summary>
     public sealed class Lyrics
     {
         public string Text { get; set; }
+        /// <summary>The same lyrics line by line with their start times, in order; null when there are none.</summary>
+        public List<LyricLine> Lines { get; set; }
+
+        /// <summary>The line being sung at pos, or -1 before the first.</summary>
+        public static int LineAt(List<LyricLine> lines, TimeSpan pos)
+        {
+            pos += TimeSpan.FromMilliseconds(150);   // about half a tick of the callers' timers, plus drawing
+            int i = -1;
+            while (i + 1 < lines.Count && lines[i + 1].Start <= pos) i++;
+            return i;
+        }
         public string Source { get; set; }
     }
 

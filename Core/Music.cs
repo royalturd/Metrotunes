@@ -179,9 +179,10 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Plain lyrics for a song, or null when YouTube Music has none (as ytmusicapi
-        /// get_watch_playlist + get_lyrics: the "next" reply's lyrics tab names an MPLY browseId,
-        /// whose browse reply holds a musicDescriptionShelfRenderer).
+        /// Lyrics for a song, or null when YouTube Music has none (as ytmusicapi get_watch_playlist +
+        /// get_lyrics: the "next" reply's lyrics tab names an MPLY browseId). Asked as the mobile
+        /// client, its browse reply has the lines with their times; for songs without times, or if
+        /// that fails, the web reply's musicDescriptionShelfRenderer has the plain text.
         /// </summary>
         public static async Task<Lyrics> LyricsAsync(string videoId)
         {
@@ -200,6 +201,13 @@ namespace MetroTunes.Core
             }
             if (browseId == null) return null;
 
+            try
+            {
+                var timed = ParseTimedLyrics(await PostAsync("browse", Body("browseId", browseId), null, true, true));
+                if (timed != null) return timed;
+            }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("timed lyrics: " + ex.Message); }
+
             var reply = await PostAsync("browse", Body("browseId", browseId), null, true);
             foreach (var section in reply.Arr("contents", "sectionListRenderer", "contents"))
             {
@@ -210,6 +218,43 @@ namespace MetroTunes.Core
                 return new Lyrics { Text = text.Replace("\r\n", "\n").Trim(), Source = shelf.Runs("footer") };
             }
             return null;
+        }
+
+        /// <summary>
+        /// Lyrics for a track. Phone songs get those of the YouTube Music song they matched
+        /// (LocalMusic); without a match, null.
+        /// </summary>
+        public static async Task<Lyrics> LyricsForAsync(Track t)
+        {
+            if (!LocalMusic.IsLocal(t)) return await LyricsAsync(t.VideoId);
+            var s = LocalMusic.Find(LocalMusic.PathOf(t));
+            var id = s != null && s.Matched ? s.MatchId : t.MatchId;
+            if (string.IsNullOrEmpty(id)) return null;
+            var lyrics = await LyricsAsync(id);
+            var lines = lyrics?.Lines;
+            // A phone song can be a shorter cut than the one it matched: those times would be wrong.
+            if (lines != null && t.Duration > 0 && lines[lines.Count - 1].Start.TotalSeconds > t.Duration) lyrics.Lines = null;
+            return lyrics;
+        }
+
+        private static Lyrics ParseTimedLyrics(JsonObject reply)
+        {
+            var data = reply.Obj("contents", "elementRenderer", "newElement", "type", "componentType", "model",
+                                 "timedLyricsModel", "lyricsData");
+            if (data == null) return null;
+            var lines = new List<LyricLine>();
+            foreach (var l in data.Arr("timedLyricsData"))
+            {
+                var ms = l.Num(-1, "cueRange", "startTimeMilliseconds");
+                if (ms < 0) continue;
+                var text = (l.Str("lyricLine") ?? "").Trim();
+                lines.Add(new LyricLine { Start = TimeSpan.FromMilliseconds(ms), Text = text.Length == 0 ? "\u266A" : text });
+            }
+            if (lines.Count < 2) return null;
+            lines.Sort((a, b) => a.Start.CompareTo(b.Start));
+            var all = new System.Text.StringBuilder();
+            foreach (var l in lines) all.Append(l.Text).Append('\n');
+            return new Lyrics { Text = all.ToString().Trim(), Lines = lines, Source = data.Str("sourceMessage") };
         }
 
         /// <summary>Optional: charts for the user's region (browse FEmusic_charts).</summary>
@@ -276,11 +321,11 @@ namespace MetroTunes.Core
             return o;
         }
 
-        private static JsonObject Context()
+        private static JsonObject Context(bool mobile)
         {
             var client = new JsonObject();
-            client["clientName"] = JsonValue.CreateStringValue("WEB_REMIX");
-            client["clientVersion"] = JsonValue.CreateStringValue(ClientVersion);
+            client["clientName"] = JsonValue.CreateStringValue(mobile ? "ANDROID_MUSIC" : "WEB_REMIX");
+            client["clientVersion"] = JsonValue.CreateStringValue(mobile ? "7.21.50" : ClientVersion);
             client["hl"] = JsonValue.CreateStringValue("en");
             client["gl"] = JsonValue.CreateStringValue(Region);
             var v = VisitorData;
@@ -290,27 +335,30 @@ namespace MetroTunes.Core
             return ctx;
         }
 
-        private static async Task<JsonObject> PostAsync(string endpoint, JsonObject body, string query, bool cache)
+        private static async Task<JsonObject> PostAsync(string endpoint, JsonObject body, string query, bool cache, bool mobile = false)
         {
             string key = null;
             if (cache)
             {
-                key = endpoint + "|" + query + "|" + body.Stringify();
+                key = (mobile ? "m|" : "") + endpoint + "|" + query + "|" + body.Stringify();
                 lock (Gate)
                 {
                     if (Cache.TryGetValue(key, out var e) && e.Expires > DateTime.UtcNow) return e.Reply;
                 }
             }
 
-            body["context"] = Context();
+            body["context"] = Context(mobile);
             var headers = new Dictionary<string, string>
             {
                 { "Origin", "https://music.youtube.com" },
                 { "Referer", "https://music.youtube.com/" },
                 { "User-Agent", UserAgent },
-                { "X-YouTube-Client-Name", "67" },
-                { "X-YouTube-Client-Version", ClientVersion },
             };
+            if (!mobile)
+            {
+                headers["X-YouTube-Client-Name"] = "67";
+                headers["X-YouTube-Client-Version"] = ClientVersion;
+            }
             var vd = VisitorData;
             if (!string.IsNullOrEmpty(vd)) headers["X-Goog-Visitor-Id"] = vd;
 

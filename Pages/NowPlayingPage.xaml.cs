@@ -60,6 +60,9 @@ namespace MetroTunes
         private int _shownIndex;                // queue index of _shownId, for the swap direction
         private string _lyricsFor;              // videoId whose lyrics are shown or loading
         private bool _hasLyrics;
+        private List<LyricLine> _lines;         // timed lyrics, or null
+        private int _line = -1;                 // the one lit up
+        private readonly DispatcherTimer _lyricTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         private DateTime _lyricsTouched;        // the user scrolled them: no auto-scroll for a while
 
         private const string LyricsKey = "lyrics";
@@ -75,6 +78,7 @@ namespace MetroTunes
         {
             InitializeComponent();
             _timer.Tick += (s, e) => UpdatePosition();
+            _lyricTimer.Tick += (s, e) => MarkLyric();
             LyricsScroll.AddHandler(PointerPressedEvent,
                 new Windows.UI.Xaml.Input.PointerEventHandler((s, e) => _lyricsTouched = DateTime.UtcNow), true);
         }
@@ -150,6 +154,7 @@ namespace MetroTunes
             bool run = _active && Window.Current.Visible;
             if (run && !_timer.IsEnabled) { _timer.Start(); UpdatePosition(); }
             else if (!run && _timer.IsEnabled) _timer.Stop();
+            UpdateLyricTimer();
         }
 
         private void OnPlayerChanged(object sender, EventArgs e)
@@ -306,19 +311,14 @@ namespace MetroTunes
             {
                 LyricsPanel.Visibility = Visibility.Collapsed;
                 _lyricsFor = null;
+                SetLines(null);
                 return;
             }
             if (t.VideoId == _lyricsFor) return;
             var id = t.VideoId;
             _lyricsFor = id;
-            // Phone songs: lyrics of the YouTube Music song they matched (LocalMusic).
-            var lyricsId = id;
-            if (LocalMusic.IsLocal(t))
-            {
-                var s = LocalMusic.Find(LocalMusic.PathOf(t));
-                lyricsId = s != null && s.Matched ? s.MatchId : t.MatchId;
-            }
             _hasLyrics = false;
+            SetLines(null);
             LyricsText.Text = "";
             LyricsSource.Text = "";
             LyricsScroll.ChangeView(null, 0, null, true);
@@ -326,12 +326,8 @@ namespace MetroTunes
 
             Lyrics lyrics = null;
             string error = null;
-            if (string.IsNullOrEmpty(lyricsId)) { }   // unmatched phone song: "no lyrics"
-            else
-            {
-                try { lyrics = await Music.LyricsAsync(lyricsId); }
-                catch (Exception ex) { error = Ui.Message(ex, false); }
-            }
+            try { lyrics = await Music.LyricsForAsync(t); }
+            catch (Exception ex) { error = Ui.Message(ex, false); }
             if (_lyricsFor != id) return;   // the song changed while loading
 
             _hasLyrics = lyrics != null;
@@ -341,15 +337,99 @@ namespace MetroTunes
             LyricsText.Opacity = _hasLyrics ? 1 : 0.6;
             LyricsSource.Text = lyrics != null && !string.IsNullOrEmpty(lyrics.Source)
                 ? Ui.Lower(lyrics.Source) : (_hasLyrics ? "lyrics from youtube music" : "");
+            SetLines(lyrics?.Lines);
+        }
+
+        /// <summary>Shows timed lyrics line by line, or (null) goes back to the plain text.</summary>
+        private void SetLines(List<LyricLine> lines)
+        {
+            _lines = lines;
+            _line = -1;
+            LyricsLines.Children.Clear();
+            if (lines != null)
+                foreach (var l in lines)
+                {
+                    var start = l.Start;
+                    var tb = new TextBlock
+                    {
+                        Text = l.Text,
+                        FontFamily = LyricsText.FontFamily,
+                        FontSize = LyricsText.FontSize,
+                        LineHeight = LyricsText.LineHeight,
+                        LineStackingStrategy = LyricsText.LineStackingStrategy,
+                        Foreground = LyricsText.Foreground,
+                        TextWrapping = TextWrapping.Wrap,
+                        Padding = new Thickness(0, 4, 0, 4),
+                        Opacity = 0.45,
+                    };
+                    tb.Tapped += (s, e) =>
+                    {
+                        Player.Instance.Seek(start);
+                        _lyricsTouched = DateTime.MinValue;   // a tap is not a scroll: keep following
+                    };
+                    LyricsLines.Children.Add(tb);
+                }
+            LyricsLines.Visibility = Ui.Show(lines != null);
+            LyricsText.Visibility = Ui.Show(lines == null);
+            UpdateLyricTimer();
+        }
+
+        private void UpdateLyricTimer()
+        {
+            bool run = _active && Window.Current.Visible && _lines != null;
+            if (run && !_lyricTimer.IsEnabled) _lyricTimer.Start();
+            else if (!run && _lyricTimer.IsEnabled) _lyricTimer.Stop();
+        }
+
+        /// <summary>Lights up the line being sung and keeps it a little above the middle.</summary>
+        private void MarkLyric()
+        {
+            if (_lines == null || _scrubbing) return;
+            int i = Lyrics.LineAt(_lines, Player.Instance.Position);
+            if (i != _line)
+            {
+                PaintLine(_line, false);
+                _line = i;
+                PaintLine(i, true);
+                LyricsLines.UpdateLayout();   // the bigger line moves the ones below: scroll to where it is now
+            }
+            if (DateTime.UtcNow - _lyricsTouched < TimeSpan.FromSeconds(6)) return;
+            double y = 0;
+            if (i >= 0)
+            {
+                var tb = (FrameworkElement)LyricsLines.Children[i];
+                y = tb.TransformToVisual(LyricsLines).TransformPoint(new Windows.Foundation.Point(0, 0)).Y
+                    + tb.ActualHeight / 2 - LyricsScroll.ViewportHeight * 0.4;
+            }
+            y = Math.Round(Math.Max(0, Math.Min(LyricsScroll.ScrollableHeight, y)));
+            if (y == _lyricsY && Math.Abs(LyricsScroll.VerticalOffset - y) < 2) return;
+            if (y == _lyricsY && DateTime.UtcNow - _lyricsMoved < TimeSpan.FromSeconds(1)) return;   // still gliding there
+            _lyricsY = y;
+            _lyricsMoved = DateTime.UtcNow;
+            LyricsScroll.ChangeView(null, y, null, false);
+        }
+
+        private double _lyricsY = -1;
+        private DateTime _lyricsMoved;
+
+        private void PaintLine(int i, bool on)
+        {
+            if (i < 0 || i >= LyricsLines.Children.Count) return;
+            var tb = (TextBlock)LyricsLines.Children[i];
+            tb.Opacity = on ? 1 : 0.45;
+            tb.FontSize = on ? 22 : LyricsText.FontSize;
+            tb.LineHeight = on ? 30 : LyricsText.LineHeight;
+            tb.FontWeight = on ? Windows.UI.Text.FontWeights.Bold : LyricsText.FontWeight;
+            tb.Foreground = on ? (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["MixAccentBrush"] : LyricsText.Foreground;
         }
 
         /// <summary>
-        /// The lyrics are untimed, so they move with the song's progress (a little ahead of the
+        /// Lyrics without times move with the song's progress (a little ahead of the
         /// middle of the view), unless the user scrolled them in the last 6 seconds.
         /// </summary>
         private void ScrollLyrics(TimeSpan pos, TimeSpan len)
         {
-            if (!_hasLyrics || LyricsPanel.Visibility != Visibility.Visible || len <= TimeSpan.Zero) return;
+            if (!_hasLyrics || _lines != null || LyricsPanel.Visibility != Visibility.Visible || len <= TimeSpan.Zero) return;
             if (DateTime.UtcNow - _lyricsTouched < TimeSpan.FromSeconds(6)) return;
             var max = LyricsScroll.ScrollableHeight;
             if (max <= 0) return;
