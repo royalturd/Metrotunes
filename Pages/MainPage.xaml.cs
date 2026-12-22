@@ -85,8 +85,6 @@ namespace MetroTunes
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
             _shownId = null; // also re-applies the backdrop if blur was toggled elsewhere
             if (_parked.Count > 0) { foreach (var p in _parked) p.Key.ItemsSource = p.Value; _parked.Clear(); }
-            BlurMenu.IsChecked = Backdrop.Blur;
-            SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
             if (Welcome.Needed) ShowWelcome(true);
             UpdatePlayer();
             LoadRecentTiles();
@@ -547,18 +545,7 @@ namespace MetroTunes
             catch (Exception ex) { Debug.WriteLine("help: " + ex.Message); }
         }
 
-        private async void SignOut_Click(object sender, RoutedEventArgs e)
-        {
-            SignOutMenu.Visibility = Visibility.Collapsed;
-            try { await Google.SignOutAsync(); }
-            catch (Exception ex) { Debug.WriteLine("sign out: " + ex.Message); }
-            SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
-        }
-        private void BlurMenu_Click(object sender, RoutedEventArgs e)
-        {
-            Backdrop.Blur = BlurMenu.IsChecked == true;
-            Backdrop.Apply(BackArt, Player.Instance.Current?.ThumbUrl, 720);
-        }
+        private void Settings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SettingsPage));
 
         private void Liked_Click(object sender, RoutedEventArgs e)
         {
