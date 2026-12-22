@@ -72,6 +72,10 @@
     <Compile Include="Core\Music.cs" />
     <Compile Include="Core\MusicParser.cs" />
     <Compile Include="Core\Streams.cs" />
+    <Compile Include="Core\QrCode.cs" />
+    <Compile Include="Core\GoogleClient.cs" />
+    <!-- the built-in client (git-ignored, tools\set-google-client.ps1); release builds without it work too -->
+    <Compile Include="Core\GoogleClient.local.cs" Condition="Exists('Core\GoogleClient.local.cs')" />
     <Compile Include="Services\Player.cs" />
     <Compile Include="Services\LiveTile.cs" />
     <Compile Include="Services\Nav.cs" />

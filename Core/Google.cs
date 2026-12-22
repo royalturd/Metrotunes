@@ -33,17 +33,25 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- settings
 
+        /// <summary>The client typed in by the user if there is one, else the built-in client.</summary>
         public static string ClientId
         {
-            get { return GetSetting(IdKey); }
+            get { return HasCustomClient ? GetSetting(IdKey) : GoogleClient.Id; }
             set { SetSetting(IdKey, value); }
         }
 
         public static string ClientSecret
         {
-            get { return GetSetting(SecretKey); }
+            get { return HasCustomClient ? GetSetting(SecretKey) : GoogleClient.Secret; }
             set { SetSetting(SecretKey, value); }
         }
+
+        /// <summary>True when this build ships with its own OAuth client.</summary>
+        public static bool HasBuiltInClient => GoogleClient.Exists;
+
+        /// <summary>True when the user typed in a client; id and secret only count as a pair.</summary>
+        public static bool HasCustomClient =>
+            !string.IsNullOrEmpty(GetSetting(IdKey)) && !string.IsNullOrEmpty(GetSetting(SecretKey));
 
         public static bool IsConfigured =>
             !string.IsNullOrEmpty(ClientId) && !string.IsNullOrEmpty(ClientSecret);

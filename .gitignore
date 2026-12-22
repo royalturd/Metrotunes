@@ -8,3 +8,4 @@ BundleArtifacts/
 tests/__pycache__/
 tests/fixtures/
 CONTRACTS.md
+Core/GoogleClient.local.cs

@@ -50,11 +50,16 @@ The design mockups each screen was built from (MixRadio's layout, scaled for Win
 2. Turn on Developer mode and Device Portal on the phone, plug it in by USB, and install
    the `.appx` from `AppPackages\` with its `Dependencies\arm` files at `http://127.0.0.1:10080`.
 
-## Sign-in setup (one time)
+## Sign-in (optional)
 
-In Google Cloud Console, enable **YouTube Data API v3** and create an OAuth client of type
-**TVs and Limited Input devices**. In the app, open my music, sign in, enter the client ID and
-secret, and enter the code shown at google.com/device.
+The app works without signing in: search, mixes, charts, artist and album pages and streaming
+all need no account. Signing in adds your liked songs, playlists and like / dislike.
+
+The app ships without a Google client, so to sign in you bring your own. In Google Cloud
+Console, enable **YouTube Data API v3** and create an OAuth client of type
+**TVs and Limited Input devices**. Then in the app open my music, tap sign in, enter the
+client ID and secret, scan the QR code with another device and enter the code shown.
+The ID and secret stay on the phone.
 
 ## To do
 
