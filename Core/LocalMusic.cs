@@ -398,10 +398,54 @@ namespace MetroTunes.Core
                 var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync("art", CreationCollisionOption.OpenIfExists);
                 var name = Hash(key) + ".jpg";
                 var f = await folder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
-                await FileIO.WriteBytesAsync(f, bytes);
+                await FileIO.WriteBytesAsync(f, await ShrinkAsync(bytes, ArtMax));
                 return name;
             }
             catch (Exception) { return null; }
+        }
+
+        private const uint ArtMax = 500;   // px; the largest art on screen is about 440 px wide
+
+        /// <summary>
+        /// Embedded covers can be 3000 px scans; every list and the lock screen would decode those.
+        /// Anything wider than max is saved as a max px JPEG instead. On failure: the bytes as they were.
+        /// </summary>
+        private static async Task<byte[]> ShrinkAsync(byte[] bytes, uint max)
+        {
+            try
+            {
+                using (var src = new InMemoryRandomAccessStream())
+                {
+                    await src.WriteAsync(bytes.AsBuffer());
+                    src.Seek(0);
+                    var dec = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(src);
+                    uint w = dec.PixelWidth, h = dec.PixelHeight;
+                    if (Math.Max(w, h) <= max) return bytes;
+                    double k = (double)max / Math.Max(w, h);
+                    var tf = new Windows.Graphics.Imaging.BitmapTransform
+                    {
+                        ScaledWidth = Math.Max(1u, (uint)Math.Round(w * k)),
+                        ScaledHeight = Math.Max(1u, (uint)Math.Round(h * k)),
+                        InterpolationMode = Windows.Graphics.Imaging.BitmapInterpolationMode.Fant,
+                    };
+                    var px = await dec.GetPixelDataAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                        Windows.Graphics.Imaging.BitmapAlphaMode.Ignore, tf,
+                        Windows.Graphics.Imaging.ExifOrientationMode.IgnoreExifOrientation,
+                        Windows.Graphics.Imaging.ColorManagementMode.DoNotColorManage);
+                    using (var dst = new InMemoryRandomAccessStream())
+                    {
+                        var enc = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.JpegEncoderId, dst);
+                        enc.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Ignore,
+                            tf.ScaledWidth, tf.ScaledHeight, 96, 96, px.DetachPixelData());
+                        await enc.FlushAsync();
+                        var outBytes = new byte[dst.Size];
+                        dst.Seek(0);
+                        await dst.ReadAsync(outBytes.AsBuffer(), (uint)dst.Size, InputStreamOptions.None);
+                        return outBytes;
+                    }
+                }
+            }
+            catch (Exception) { return bytes; }
         }
 
         private static string Hash(string s)

@@ -42,6 +42,37 @@ namespace MetroTunes
             InitializeComponent();
             _timer.Tick += (s, e) => UpdateTime();
             _flipTimer.Tick += (s, e) => FlipNextTile();
+            // This page is kept alive (NavigationCacheMode), so it lets go of its art whenever the app
+            // goes to the background, even from another page, and takes it back when shown again.
+            Application.Current.EnteredBackground += (s, e) => { var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, ReleaseArt); };
+            Application.Current.LeavingBackground += (s, e) => { var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, () => { if (_active) RestoreArt(); }); };
+        }
+
+        private readonly Dictionary<ItemsControl, object> _parked = new Dictionary<ItemsControl, object>();
+
+        /// <summary>Drops every decoded picture on this page: tiles, backdrop and the lists of art.</summary>
+        private void ReleaseArt()
+        {
+            NowArt.Source = null;
+            BackArt.Source = null;
+            BackArt.Tag = null;
+            _shownId = null;
+            foreach (var b in new[] { Recent0, Recent1, Recent2 }) b.Tag = null;
+            Recent0Art.Source = Recent1Art.Source = Recent2Art.Source = null;
+            foreach (var list in new ItemsControl[] { FeaturedGrid, ChartsGrid, LibAlbums, LibPlaylists, MusicResults, MixResults })
+            {
+                if (list.ItemsSource == null || _parked.ContainsKey(list)) continue;
+                _parked[list] = list.ItemsSource;
+                list.ItemsSource = null;
+            }
+        }
+
+        private void RestoreArt()
+        {
+            foreach (var p in _parked) p.Key.ItemsSource = p.Value;
+            _parked.Clear();
+            UpdatePlayer();          // _shownId was cleared: art and backdrop load again
+            LoadRecentTiles();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -53,6 +84,7 @@ namespace MetroTunes
             Player.Instance.Changed += OnPlayerChanged;
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
             _shownId = null; // also re-applies the backdrop if blur was toggled elsewhere
+            if (_parked.Count > 0) { foreach (var p in _parked) p.Key.ItemsSource = p.Value; _parked.Clear(); }
             BlurMenu.IsChecked = Backdrop.Blur;
             SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
             UpdatePlayer();

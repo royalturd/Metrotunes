@@ -27,6 +27,17 @@ namespace MetroTunes
         {
             InitializeComponent();
             UnhandledException += OnUnhandledException;
+            // In the background only the music should hold memory: pages drop their art (they listen
+            // for EnteredBackground themselves), the blur cache goes, and the rest is collected.
+            EnteredBackground += (s, e) => Trim();
+            try
+            {
+                Windows.System.MemoryManager.AppMemoryUsageLimitChanging += (s, e) =>
+                {
+                    if (Windows.System.MemoryManager.AppMemoryUsage >= e.NewLimit) Trim();
+                };
+            }
+            catch (Exception) { }
             TaskScheduler.UnobservedTaskException += (s, e) =>
             {
                 Debug.WriteLine("Unobserved task exception: " + e.Exception);
@@ -52,6 +63,17 @@ namespace MetroTunes
             Window.Current.Activate();
             var pinned = PinnedMix.Parse(e.Arguments);
             if (pinned != null) Player.Instance.PlayRadio(pinned);
+        }
+
+        private static void Trim()
+        {
+            Backdrop.Clear();
+            try
+            {
+                var d = Windows.ApplicationModel.Core.CoreApplication.MainView.CoreWindow.Dispatcher;
+                var ignored = d.RunIdleAsync(a => { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); });
+            }
+            catch (Exception) { GC.Collect(); }
         }
 
         private static void OnBackRequested(object sender, BackRequestedEventArgs e)
@@ -137,6 +159,9 @@ namespace MetroTunes
             get { return ApplicationData.Current.LocalSettings.Values[Key] as bool? ?? false; }
             set { ApplicationData.Current.LocalSettings.Values[Key] = value; }
         }
+
+        /// <summary>Drops the blurred art kept for reuse (the app went to the background).</summary>
+        public static void Clear() => Cache.Clear();
 
         /// <summary>Shows url's art in target: blurred when the setting is on, else sharp at sharpWidth.</summary>
         public static async void Apply(Image target, string url, int sharpWidth)
@@ -239,12 +264,32 @@ namespace MetroTunes
             return Uri.TryCreate(url, UriKind.Absolute, out u) ? u : null;
         }
 
-        /// <summary>Bitmap decoded at a fixed physical width to keep memory low.</summary>
+        /// <summary>Bitmap decoded at a fixed physical width (at most MaxDecode) to keep memory low.</summary>
         public static BitmapImage Bitmap(string url, int decodeWidth)
         {
             var u = Img(url);
             if (u == null) return null;
-            return new BitmapImage { DecodePixelWidth = decodeWidth, UriSource = u };
+            return new BitmapImage { DecodePixelWidth = Math.Max(1, Math.Min(decodeWidth, MaxDecode)), UriSource = u };
+        }
+
+        private static int _maxDecode;
+
+        /// <summary>
+        /// Widest art decode: 400 px on phones that give an app under 600 MB (the 1 GB phones),
+        /// else 720. A 720 px square is 2 MB of pixels; on a 1 GB phone a few of those add up.
+        /// </summary>
+        public static int MaxDecode
+        {
+            get
+            {
+                if (_maxDecode == 0)
+                {
+                    ulong limit = 0;
+                    try { limit = Windows.System.MemoryManager.AppMemoryUsageLimit; } catch (Exception) { }
+                    _maxDecode = limit > 0 && limit < 600UL * 1024 * 1024 ? 400 : 720;
+                }
+                return _maxDecode;
+            }
         }
 
         public static string Lower(string s) => s == null ? "" : s.ToLowerInvariant();

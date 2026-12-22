@@ -86,8 +86,36 @@ namespace MetroTunes
             if (e.Parameter as string == "queue") Hub.SelectedIndex = QueueIndex;
             Player.Instance.Changed += OnPlayerChanged;
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
+            Application.Current.EnteredBackground += OnEnteredBackground;
+            Application.Current.LeavingBackground += OnLeavingBackground;
             Update();
             UpdateTimer();
+        }
+
+        /// <summary>In the background the page lets go of its art and queue rows; they come back on return.</summary>
+        private void OnEnteredBackground(object sender, Windows.ApplicationModel.EnteredBackgroundEventArgs e)
+        {
+            var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, () =>
+            {
+                Art.Source = null;
+                BackArt.Source = null;
+                BackArt.Tag = null;
+                QueueList.ItemsSource = null;
+                _queueRef = null;
+                _rows = new List<QueueRow>();
+            });
+        }
+
+        private void OnLeavingBackground(object sender, Windows.ApplicationModel.LeavingBackgroundEventArgs e)
+        {
+            var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, () =>
+            {
+                if (!_active) return;
+                var t = Player.Instance.Current;
+                Art.Source = t == null ? null : Ui.Bitmap(t.ThumbUrl, 440);
+                Backdrop.Apply(BackArt, t?.ThumbUrl, 720);
+                UpdateQueue();
+            });
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -97,6 +125,8 @@ namespace MetroTunes
             CloseDelaySheet();
             Player.Instance.Changed -= OnPlayerChanged;
             Window.Current.VisibilityChanged -= OnWindowVisibilityChanged;
+            Application.Current.EnteredBackground -= OnEnteredBackground;
+            Application.Current.LeavingBackground -= OnLeavingBackground;
             UpdateTimer();
         }
 
