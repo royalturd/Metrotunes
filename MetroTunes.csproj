@@ -81,6 +81,7 @@
     <Compile Include="Services\Nav.cs" />
     <Compile Include="Services\Motion.cs" />
     <Compile Include="Core\LocalMusic.cs" />
+    <Compile Include="Core\ShelfCache.cs" />
     <Compile Include="Pages\PhoneMusicView.xaml.cs">
       <DependentUpon>PhoneMusicView.xaml</DependentUpon>
     </Compile>

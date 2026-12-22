@@ -297,6 +297,12 @@ namespace MetroTunes
 
         private void StartMixes() { var ignored = LoadMixesAsync(); }
 
+        private bool _fromCache;        // the mixes on screen are the saved ones, not yet refreshed
+
+        /// <summary>
+        /// Shows the mixes saved last time at once (first load only), then fetches fresh ones and
+        /// swaps them in. If the refresh fails while saved mixes are up, they stay and a toast says so.
+        /// </summary>
         private async Task LoadMixesAsync()
         {
             if (_mixesLoading) return;
@@ -305,31 +311,53 @@ namespace MetroTunes
             MixesProgress.Visibility = Visibility.Visible;
             try
             {
+                if (_home == null)
+                {
+                    var saved = await ShelfCache.LoadAsync();
+                    if (saved != null && _home == null)
+                    {
+                        ShowShelves(saved.Home, saved.Charts);
+                        _fromCache = true;
+                    }
+                }
+
                 var home = await Music.HomeAsync() ?? new List<Shelf>();
                 home.RemoveAll(s => s == null || s.Items == null || s.Items.Count == 0);
-                _home = home;
-                FeaturedGrid.ItemsSource = Grouped(home);
 
                 List<Shelf> charts = null;
                 try { charts = await Music.ChartsAsync(); }
                 catch (Exception ex) { Debug.WriteLine("charts: " + ex.Message); }
                 charts = charts ?? new List<Shelf>();
                 charts.RemoveAll(s => s == null || s.Items == null || s.Items.Count == 0);
-                ChartsGrid.ItemsSource = Grouped(charts);
-                ChartsEmpty.Visibility = Ui.Show(charts.Count == 0);
 
-                if (home.Count == 0 && charts.Count == 0) ShowError(MixesError, MixesErrorText, "no mixes right now.");
+                if (home.Count == 0 && charts.Count == 0)
+                {
+                    if (!_fromCache) ShowError(MixesError, MixesErrorText, "no mixes right now. tap retry in a while.");
+                    return;
+                }
+                ShowShelves(home, charts);
+                _fromCache = false;
+                var ignored = ShelfCache.SaveAsync(home, charts);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("home: " + ex);
-                ShowError(MixesError, MixesErrorText, Ui.Message(ex));
+                if (_fromCache) Ui.Toast("showing your saved mixes: " + Ui.Message(ex, false));
+                else ShowError(MixesError, MixesErrorText, Ui.Message(ex));
             }
             finally
             {
                 MixesProgress.Visibility = Visibility.Collapsed;
                 _mixesLoading = false;
             }
+        }
+
+        private void ShowShelves(List<Shelf> home, List<Shelf> charts)
+        {
+            _home = home;
+            FeaturedGrid.ItemsSource = Grouped(home);
+            ChartsGrid.ItemsSource = Grouped(charts);
+            ChartsEmpty.Visibility = Ui.Show(charts.Count == 0);
         }
 
         private static object Grouped(List<Shelf> shelves)
