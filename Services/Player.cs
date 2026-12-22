@@ -385,25 +385,28 @@ namespace MetroTunes.Services
                 if (PlaybackSettings.CrossfadeSeconds > 0) EnsureTick();
                 _listEnded = false;
                 _failStreak = 0;
-                Track now = null;
-                lock (_gate)
-                {
-                    var l = _list;
-                    var item = l == null ? null : l.CurrentItem;
-                    if (item != null && !ReferenceEquals(item, _recordedItem) && _index >= 0 && _index < _snapshot.Count)
-                    {
-                        _recordedItem = item;
-                        now = _snapshot[_index];
-                    }
-                }
-                // Record only once the stream actually plays, once per item.
-                if (now != null)
-                {
-                    Recent.AddTrack(now);
-                    LiveTile.Show(now);
-                }
+                RecordPlaying();
             }
             Raise();
+        }
+
+        /// <summary>Adds the song to recently played, only once its stream actually plays, once per item.</summary>
+        private void RecordPlaying()
+        {
+            Track now = null;
+            lock (_gate)
+            {
+                var l = _list;
+                var item = l == null ? null : l.CurrentItem;
+                if (item != null && !ReferenceEquals(item, _recordedItem) && _index >= 0 && _index < _snapshot.Count)
+                {
+                    _recordedItem = item;
+                    now = _snapshot[_index];
+                }
+            }
+            if (now == null) return;
+            Recent.AddTrack(now);
+            LiveTile.Show(now);
         }
 
         /// <summary>
@@ -520,6 +523,9 @@ namespace MetroTunes.Services
                 if (sender != _list) return;
                 UpdateIndex();
             }
+            // Gapless: the next song is open already and the player never leaves the playing state.
+            if (args.NewItem != null && args.NewItem.Source.IsOpen
+                && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) RecordPlaying();
             Raise();
         }
 

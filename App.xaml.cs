@@ -444,17 +444,42 @@ namespace MetroTunes
         }
     }
 
-    /// <summary>Recently played tracks and recent searches, kept in LocalSettings as small JSON arrays.</summary>
+    /// <summary>
+    /// Recently played tracks and recent searches, kept in LocalSettings as JSON. A setting holds at
+    /// most 8 KB, too little for the whole track list, so each track has its own.
+    /// </summary>
     public static class Recent
     {
-        private const string TracksKey = "recent_tracks";
+        private const string TracksKey = "recent_tracks";     // up to 1.2: the last 3 in one setting
+        private const string TracksContainer = "recently_played";
+        private const int MaxTracks = 20;
         private const string SearchesKey = "recent_searches";
         private static readonly object Gate = new object();
 
+        /// <summary>Goes up with every track added, so a page can tell whether its list is old.</summary>
+        public static int Version { get { return _version; } }
+        private static volatile int _version;
+
+        /// <summary>Newest first.</summary>
         public static List<Track> Tracks()
         {
             var list = new List<Track>();
-            var arr = Load(TracksKey);
+            var arr = new JsonArray();
+            lock (Gate)
+            {
+                try
+                {
+                    ApplicationDataContainer c;
+                    if (ApplicationData.Current.LocalSettings.Containers.TryGetValue(TracksContainer, out c))
+                        for (int i = 0; i < MaxTracks; i++)
+                        {
+                            JsonObject saved;
+                            if (JsonObject.TryParse(c.Values[i.ToString()] as string ?? "", out saved)) arr.Add(saved);
+                        }
+                }
+                catch (Exception ex) { Debug.WriteLine("Recent.Tracks: " + ex.Message); }
+                if (arr.Count == 0) arr = Load(TracksKey);
+            }
             foreach (var v in arr)
             {
                 if (v.ValueType != JsonValueType.Object) continue;
@@ -477,14 +502,15 @@ namespace MetroTunes
             lock (Gate)
             {
                 var old = Tracks();
-                var arr = new JsonArray();
-                arr.Add(TrackJson(t));
-                foreach (var o in old)
+                old.RemoveAll(o => o.VideoId == t.VideoId);
+                old.Insert(0, t);
+                try
                 {
-                    if (arr.Count >= 3) break;
-                    if (o.VideoId != t.VideoId) arr.Add(TrackJson(o));
+                    var c = ApplicationData.Current.LocalSettings.CreateContainer(TracksContainer, ApplicationDataCreateDisposition.Always);
+                    for (int i = 0; i < old.Count && i < MaxTracks; i++) c.Values[i.ToString()] = TrackJson(old[i]).Stringify();
                 }
-                Save(TracksKey, arr);
+                catch (Exception ex) { Debug.WriteLine("Recent.AddTrack: " + ex.Message); }
+                _version++;
             }
         }
 

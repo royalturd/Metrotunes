@@ -89,6 +89,28 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- play: recently played song, 54 px art -->
+        <DataTemplate x:Key="RecentRow" x:DataType="core:Track">
+            <Grid Height="63">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid Width="54" Height="54" Margin="0,0,9,0" VerticalAlignment="Top" Background="{StaticResource MixAccentBrush}">
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" />
+                    <Image Stretch="UniformToFill">
+                        <Image.Source>
+                            <BitmapImage DecodePixelWidth="108" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
+                        </Image.Source>
+                    </Image>
+                </Grid>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
+                    <TextBlock Text="{x:Bind Artist}" Style="{StaticResource NormalText}" Margin="0,-4,0,0" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="RecentSearch">
             <TextBlock Text="{Binding}" Style="{StaticResource LargeText}" Margin="0,0,0,22.5" />
         </DataTemplate>
@@ -151,11 +173,8 @@
             <!-- play -->
             <PivotItem Header="play">
                 <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                    <StackPanel>
                     <Grid HorizontalAlignment="Left">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
@@ -262,13 +281,17 @@
                             </Button>
                         </StackPanel>
 
-                        <!-- "recently played" link, bottom left -->
-                        <Button Grid.Row="1" Grid.ColumnSpan="2" x:Name="RecentlyPlayedLink" Style="{StaticResource LinkButton}"
-                                FontFamily="{StaticResource FontNormal}" FontSize="18" Margin="-3,0,0,9"
-                                MaxWidth="180" Visibility="Collapsed" Click="RecentlyPlayed_Click">
-                            <TextBlock Text="recently played" TextWrapping="Wrap" />
-                        </Button>
                     </Grid>
+
+                    <!-- MixRadio had a "recently played" link here; ours is the list itself -->
+                    <TextBlock Text="recently played" Style="{StaticResource LargeText}" Margin="0,9,0,9" />
+                    <TextBlock x:Name="RecentEmpty" Text="songs you play show up here." Style="{StaticResource NormalText}"
+                               Visibility="Collapsed" />
+                    <ListView x:Name="RecentList" ItemTemplate="{StaticResource RecentRow}"
+                              ItemContainerStyle="{StaticResource PlainListItem}" SelectionMode="None"
+                              ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                              IsItemClickEnabled="True" ItemClick="RecentList_Click" />
+                    </StackPanel>
                 </ScrollViewer>
             </PivotItem>
 

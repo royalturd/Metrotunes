@@ -59,7 +59,7 @@ namespace MetroTunes
             _shownId = null;
             foreach (var b in new[] { Recent0, Recent1, Recent2 }) b.Tag = null;
             Recent0Art.Source = Recent1Art.Source = Recent2Art.Source = null;
-            foreach (var list in new ItemsControl[] { FeaturedGrid, ChartsGrid, LibAlbums, LibPlaylists, MusicResults, MixResults })
+            foreach (var list in new ItemsControl[] { FeaturedGrid, ChartsGrid, LibAlbums, LibPlaylists, MusicResults, MixResults, RecentList })
             {
                 if (list.ItemsSource == null || _parked.ContainsKey(list)) continue;
                 _parked[list] = list.ItemsSource;
@@ -162,7 +162,7 @@ namespace MetroTunes
             if (!has) NowName.Visibility = Visibility.Collapsed;
             PlayMeSmall.Visibility = Ui.Show(has);
             SearchTile.Visibility = Ui.Show(!has);
-            RecentlyPlayedLink.Visibility = Ui.Show(has);
+            if (_recentVersion != Recent.Version) LoadRecentTiles();   // recorded a moment after the song changed
 
             UpdateTime();
             UpdateTimer();
@@ -203,9 +203,6 @@ namespace MetroTunes
             else PlayMe_Click(sender, e);
         }
 
-
-        private void RecentlyPlayed_Click(object sender, RoutedEventArgs e) =>
-            Nav.Go(typeof(NowPlayingPage), "queue", RecentlyPlayedLink);
 
         /// <summary>"play me": a radio from a liked song, else a recent track, else the first home song.</summary>
         private async void PlayMe_Click(object sender, RoutedEventArgs e)
@@ -321,9 +318,18 @@ namespace MetroTunes
             NowName.Visibility = Ui.Show(cur != null && Ui.Img(cur.ThumbUrl) == null);
         }
 
+        private int _recentVersion = -1;    // Recent.Version the list shows
+
         private void LoadRecentTiles()
         {
+            int version = Recent.Version;
             var r = Recent.Tracks();
+            if (version != _recentVersion && !_parked.ContainsKey(RecentList))
+            {
+                _recentVersion = version;
+                RecentList.ItemsSource = r;
+                RecentEmpty.Visibility = Ui.Show(r.Count == 0);
+            }
             SetRecent(Recent0, Recent0Art, Recent0Band, Recent0Name, r.Count > 0 ? r[0] : null);
             SetRecent(Recent1, Recent1Art, Recent1Band, Recent1Name, r.Count > 1 ? r[1] : null);
             SetRecent(Recent2, Recent2Art, Recent2Band, Recent2Name, r.Count > 2 ? r[2] : null);
@@ -343,6 +349,12 @@ namespace MetroTunes
         private void Recent_Click(object sender, RoutedEventArgs e)
         {
             var t = ((FrameworkElement)sender).Tag as Track;
+            if (t != null) Player.Instance.PlayRadio(t);
+        }
+
+        private void RecentList_Click(object sender, ItemClickEventArgs e)
+        {
+            var t = e.ClickedItem as Track;
             if (t != null) Player.Instance.PlayRadio(t);
         }
 
