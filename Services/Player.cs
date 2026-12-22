@@ -77,6 +77,13 @@ namespace MetroTunes.Services
                 Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
                 MetroTunes.ErrorLog.Note("playback: media failed: " + e.Error + " " + e.ErrorMessage + " (0x" + e.ExtendedErrorCode?.HResult.ToString("X8") + ")");
             };
+            // Play from the lock screen or a headset after the connection dropped: open the song again.
+            _mp.CommandManager.PlayReceived += (s, e) =>
+            {
+                if (_stalledAt < 0) return;
+                e.Handled = true;
+                Retry(_stalledAt);
+            };
             ForgetSavedAudioDevice();
         }
 
@@ -220,6 +227,7 @@ namespace MetroTunes.Services
             if (seed == null || string.IsNullOrEmpty(seed.VideoId)) return;
             _inOrder = false;
             int gen = StartList(new List<Track> { seed }, 0);
+            _radioSeed = seed;
             var ignored = AppendRadioAsync(seed, gen);
         }
 
@@ -270,6 +278,7 @@ namespace MetroTunes.Services
         public void Toggle()
         {
             if (_list == null) return;
+            if (_stalledAt >= 0) { Retry(_stalledAt); return; }
             if (_mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) { StopFade(); _mp.Pause(); }
             else _mp.Play();
         }
@@ -278,6 +287,7 @@ namespace MetroTunes.Services
         {
             var l = _list;
             if (l == null || !(_index + 1 < _snapshot.Count || _repeat)) return;
+            if (_stalledAt >= 0) { Retry(_index + 1 < _snapshot.Count ? _index + 1 : 0); return; }
             SkipFaded(() =>
             {
                 try { l.MoveNext(); }
@@ -289,6 +299,7 @@ namespace MetroTunes.Services
         {
             var l = _list;
             if (l == null) return;
+            if (_stalledAt >= 0) { Retry(Math.Max(0, _index - 1)); return; }
             if (_mp.PlaybackSession.Position > TimeSpan.FromSeconds(3) || _index <= 0) Seek(TimeSpan.Zero);
             else
             {
@@ -303,6 +314,7 @@ namespace MetroTunes.Services
         /// <summary>Jumps to a position in Queue (play order).</summary>
         public void JumpTo(int index)
         {
+            if (_stalledAt >= 0) { Retry(index); return; }
             MediaPlaybackList l;
             int itemIndex;
             lock (_gate)
@@ -359,6 +371,7 @@ namespace MetroTunes.Services
         private void UpdateIndex()
         {
             if (_list == null) { _index = -1; return; }
+            if (_stalledAt >= 0) { _index = _stalledAt; return; }   // waiting for the connection on this song
             var ci = _list.CurrentItemIndex;
             if (ci == uint.MaxValue || ci >= (uint)_items.Count) return;
             int p = _order.IndexOf((int)ci);
@@ -393,8 +406,13 @@ namespace MetroTunes.Services
             Raise();
         }
 
-        private int StartList(List<Track> q, int start)
+        /// <summary>
+        /// Starts a new list at q[start]. shuffledOrder (indices into q) brings back a shuffled play
+        /// order instead of making a new one.
+        /// </summary>
+        private int StartList(List<Track> q, int start, List<int> shuffledOrder = null)
         {
+            _radioSeed = null;
             int gen;
             var items = new List<MediaPlaybackItem>(q.Count);
             StopFade();
@@ -410,6 +428,13 @@ namespace MetroTunes.Services
             list.CurrentItemChanged += OnCurrentItemChanged;
             list.ItemFailed += OnItemFailed;
             list.StartingItem = items[start];
+            if (shuffledOrder != null)
+            {
+                list.ShuffleEnabled = true;
+                var shuffled = new List<MediaPlaybackItem>(shuffledOrder.Count);
+                foreach (var k in shuffledOrder) shuffled.Add(items[k]);
+                list.SetShuffledItems(shuffled);
+            }
 
             MediaPlaybackList old;
             lock (_gate)
@@ -419,8 +444,10 @@ namespace MetroTunes.Services
                 _list = list;
                 _queue = q;
                 _items = items;
+                _stalledAt = -1;
+                _netFailed.Clear();
                 RebuildOrder();
-                _index = start;
+                _index = Math.Max(0, _order.IndexOf(start));
                 _recordedItem = null;
                 _failStreak = 0;
                 _listEnded = false;
@@ -459,6 +486,7 @@ namespace MetroTunes.Services
         private static async void OnBinding(MediaBinder sender, MediaBindingEventArgs args)
         {
             var deferral = args.GetDeferral();
+            lock (NoNetwork) NoNetwork.Remove(sender.Token);
             try
             {
                 if (sender.Token.StartsWith(LocalMusic.Prefix, StringComparison.Ordinal))
@@ -473,7 +501,9 @@ namespace MetroTunes.Services
             }
             catch (Exception ex)
             {
-                // Left unbound: the item fails and OnItemFailed skips ahead.
+                // Left unbound: the item fails and OnItemFailed skips ahead, or stops when it was the network.
+                if (Ui.IsNetwork(ex) || ex is TaskCanceledException || ex is TimeoutException)
+                    lock (NoNetwork) NoNetwork.Add(sender.Token);
                 Debug.WriteLine("Stream resolve failed for " + sender.Token + ": " + ex.Message);
                 MetroTunes.ErrorLog.Note("playback: no stream for " + sender.Token + ": " + ex.Message);
             }
@@ -501,15 +531,20 @@ namespace MetroTunes.Services
             MetroTunes.ErrorLog.Note("playback: item failed: " + args.Error.ErrorCode + " 0x" + (args.Error.ExtendedError?.HResult ?? 0).ToString("X8")
                 + " " + args.Error.ExtendedError?.Message + (id != null ? " (" + id + ")" : "") + ", device: " + (_mp.AudioDevice?.Name ?? "default"));
             if (sender != _list) return;
-            bool offline = Ui.Offline();
+            if (_stalledAt >= 0) return;   // already waiting for the connection
+            bool offline = !(id != null && id.StartsWith(LocalMusic.Prefix, StringComparison.Ordinal)) && LostNetwork(id, args.Error.ExtendedError);
+            if (offline)
+            {
+                Stall(sender, args.Item);
+                return;
+            }
             int streak = ++_failStreak;
             if (streak >= sender.Items.Count)
             {
                 // Everything failed in a row: stop instead of cycling through the queue.
                 Debug.WriteLine("All queued items failed; stopping.");
                 _mp.Pause();
-                Ui.Toast(offline ? "you're offline, so the music stopped. check your connection."
-                                 : "couldn't play any of these songs. try another mix.");
+                Ui.Toast("couldn't play any of these songs. try another mix.");
                 Raise();
                 return;
             }
@@ -524,7 +559,7 @@ namespace MetroTunes.Services
                 int k = _items.IndexOf(args.Item);
                 if (k >= 0 && k < _queue.Count) failed = _queue[k];
             }
-            string why = offline ? "no connection" : "not available";
+            const string why = "not available";
             string name = failed == null || string.IsNullOrEmpty(failed.Title) ? "" : Ui.Lower(failed.Title) + " · ";
             if (cur != null && ReferenceEquals(cur, args.Item) && more)
             {
@@ -533,6 +568,69 @@ namespace MetroTunes.Services
             }
             else if (ReferenceEquals(cur, args.Item)) Ui.Toast("couldn't play this song: " + why);
             Raise();
+        }
+
+        // ---------------------------------------------------------------- connection lost
+        //
+        // A song that can't open because the network is gone is not a bad song: skipping it would run
+        // through the whole queue in seconds. The player stops on it instead, and play (or next,
+        // previous, a tap in the queue) opens it again. A failed item can't be reopened, so that
+        // builds the list afresh.
+
+        private static readonly HashSet<string> NoNetwork = new HashSet<string>();   // ids whose stream lookup lost the network
+        private readonly HashSet<MediaPlaybackItem> _netFailed = new HashSet<MediaPlaybackItem>();
+        private volatile int _stalledAt = -1;       // play-order position waiting for the connection, or -1
+        private Track _radioSeed;                   // PlayRadio's song, to fetch its queue again on retry
+
+        private static bool LostNetwork(string id, Exception error)
+        {
+            if (Ui.Offline()) return true;
+            // 0xC00D2EE0-0xC00D2F8F: the media player's version of the WinINet errors (2EE7: name not resolved)
+            uint h = (uint)(error?.HResult ?? 0);
+            if (h >= 0xC00D2EE0 && h <= 0xC00D2F8F) return true;
+            lock (NoNetwork) return id != null && NoNetwork.Contains(id);
+        }
+
+        private void Stall(MediaPlaybackList list, MediaPlaybackItem item)
+        {
+            lock (_gate)
+            {
+                if (list != _list || _stalledAt >= 0) return;
+                _netFailed.Add(item);
+                int p = _order.IndexOf(_items.IndexOf(item));
+                if (p < 0) return;
+                // The next song, opened early, while this one still plays: let this one finish.
+                if (!ReferenceEquals(list.CurrentItem, item) && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) return;
+                // Songs just before it that failed the same way were passed over: go back to the first.
+                while (p > 0 && _netFailed.Contains(_items[_order[p - 1]])) p--;
+                _stalledAt = p;
+                _index = p;
+            }
+            StopFade();
+            _mp.Pause();
+            MetroTunes.ErrorLog.Note("playback: connection lost, stopped at song " + (_stalledAt + 1));
+            Ui.Toast("no connection, so the music stopped. press play to try again.");
+            Raise();
+        }
+
+        /// <summary>Opens the queue again at a play-order position after the connection was lost.</summary>
+        private void Retry(int position)
+        {
+            List<Track> q;
+            List<int> shuffled = null;
+            int start;
+            Track seed;
+            lock (_gate)
+            {
+                if (position < 0 || position >= _order.Count) return;
+                q = new List<Track>(_queue);
+                start = _order[position];
+                if (_list != null && _list.ShuffleEnabled) shuffled = new List<int>(_order);
+                seed = _radioSeed;
+            }
+            // Only the song itself is there: its radio never arrived either.
+            if (seed != null && q.Count == 1) PlayRadio(seed);
+            else StartList(q, start, shuffled);
         }
 
         // ---------------------------------------------------------------- sleep timer, crossfade

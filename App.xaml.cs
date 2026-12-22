@@ -359,7 +359,7 @@ namespace MetroTunes
         }
 
         /// <summary>WinINet errors (0x80072EE0-0x80072F8F): no route, name not resolved, connection reset.</summary>
-        private static bool IsNetwork(Exception ex)
+        public static bool IsNetwork(Exception ex)
         {
             for (; ex != null; ex = ex.InnerException)
             {
