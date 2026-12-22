@@ -98,15 +98,25 @@ namespace MetroTunes.Core
             }
 
             string last = "no player client returned a stream";
+            string tried = "";
             foreach (var c in Clients)
             {
                 try
                 {
+                    var visitor = Music.VisitorData;
                     var reply = await PostPlayerAsync(c, videoId);
                     var status = reply.Str("playabilityStatus", "status");
+                    if (status == "LOGIN_REQUIRED" && c == Clients[0] && await Music.RenewVisitorAsync(visitor))
+                    {
+                        // "Sign in to confirm you're not a bot": the visitor id was refused, not the song.
+                        MetroTunes.ErrorLog.Note("streams: visitor id refused, trying a new one");
+                        reply = await PostPlayerAsync(c, videoId);
+                        status = reply.Str("playabilityStatus", "status");
+                    }
                     if (status != "OK")
                     {
                         last = c.Name + ": " + (reply.Str("playabilityStatus", "reason") ?? status ?? "no playability status");
+                        tried += last + "; ";
                         continue;
                     }
                     var url = PickAudio(reply.Arr("streamingData", "adaptiveFormats"), high);
@@ -116,6 +126,14 @@ namespace MetroTunes.Core
                         continue;
                     }
                     var uri = new Uri(url);
+                    // The other clients' links may stop with a 403 after the first megabyte.
+                    if (c != Clients[0] && !await ServesEndAsync(uri))
+                    {
+                        tried += c.Name + ": cut-off link; ";
+                        last = c.Name + ": the link does not serve the whole song";
+                        continue;
+                    }
+                    if (tried.Length > 0) MetroTunes.ErrorLog.Note("streams: " + videoId + " from " + c.Name + " after " + tried);
                     RecordInfo(videoId, c.Name, reply, url);
                     var expires = ParseExpire(url) ?? DateTime.UtcNow + DefaultLifetime;
                     lock (Gate)
@@ -128,9 +146,33 @@ namespace MetroTunes.Core
                 catch (Exception ex)
                 {
                     last = c.Name + ": " + ex.Message;
+                    tried += last + "; ";
                 }
             }
-            throw new Exception("Cannot play " + videoId + " (" + last + ")");
+            throw new Exception("Cannot play " + videoId + " (" + (tried.Length > 0 ? tried : last) + ")");
+        }
+
+        /// <summary>Whether the link gives out the last bytes of the song too.</summary>
+        private static async Task<bool> ServesEndAsync(Uri uri)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(uri.Query, "[?&]clen=([0-9]+)");
+            long length;
+            if (!m.Success || !long.TryParse(m.Groups[1].Value, out length) || length < 2) return true;
+            using (var req = new HttpRequestMessage(HttpMethod.Get, uri))
+            {
+                req.Headers.TryAppendWithoutValidation("Range", "bytes=" + (length - 2) + "-" + (length - 1));
+                using (var res = await Http.Client.SendRequestAsync(req)) return res.IsSuccessStatusCode;
+            }
+        }
+
+        /// <summary>Drops a song's saved link, so the next play asks for a new one.</summary>
+        public static void Forget(string videoId)
+        {
+            lock (Gate)
+            {
+                Cache.Remove(videoId + "|h");
+                Cache.Remove(videoId + "|l");
+            }
         }
 
         private static async Task<JsonObject> PostPlayerAsync(PlayerClient c, string videoId)
@@ -171,7 +213,6 @@ namespace MetroTunes.Core
             var err = reply.Obj("error");
             if (err != null) throw new Exception(err.Str("message") ?? err.Str("status") ?? "player error");
 
-            Music.TrySetVisitorData(reply.Str("responseContext", "visitorData"));
             return reply;
         }
 

@@ -499,8 +499,17 @@ namespace MetroTunes.Services
                     args.SetStream(await LocalMusic.OpenAsync(path), LocalMusic.MimeOf(path));
                     return;
                 }
+                if (Instance._stalledAt >= 0) return;   // the list runs on after a stop: don't look those up
                 var uri = await Streams.ResolveAsync(sender.Token);
-                if (uri != null) args.SetUri(uri);
+                if (uri == null) return;
+                if (!_ownStreams) { args.SetUri(uri); return; }
+                var id = sender.Token;
+                args.SetStream(await HttpAudioStream.OpenAsync(uri, ex =>
+                {
+                    if (ex is HttpStatusException) Streams.Forget(id);   // the link was refused, the network is fine
+                    else lock (NoNetwork) NoNetwork.Add(id);
+                    MetroTunes.ErrorLog.Note("playback: stream broke off for " + id + ": " + ex.Message);
+                }), "audio/mp4");
             }
             catch (Exception ex)
             {
@@ -541,6 +550,14 @@ namespace MetroTunes.Services
             bool offline = !(id != null && id.StartsWith(LocalMusic.Prefix, StringComparison.Ordinal)) && LostNetwork(id, args.Error.ExtendedError);
             if (offline)
             {
+                if (!_ownStreams && !Ui.Offline() && IsMediaNetwork(args.Error.ExtendedError))
+                {
+                    // Online, yet the media player can't reach the server: fetch the audio ourselves.
+                    _ownStreams = true;
+                    MetroTunes.ErrorLog.Note("playback: the media player has no network, streaming through the app");
+                    if (Stall(sender, args.Item, true)) Retry(_stalledAt);
+                    return;
+                }
                 Stall(sender, args.Item);
                 return;
             }
@@ -591,32 +608,44 @@ namespace MetroTunes.Services
         private static bool LostNetwork(string id, Exception error)
         {
             if (Ui.Offline()) return true;
-            // 0xC00D2EE0-0xC00D2F8F: the media player's version of the WinINet errors (2EE7: name not resolved)
-            uint h = (uint)(error?.HResult ?? 0);
-            if (h >= 0xC00D2EE0 && h <= 0xC00D2F8F) return true;
+            if (IsMediaNetwork(error)) return true;
             lock (NoNetwork) return id != null && NoNetwork.Contains(id);
         }
 
-        private void Stall(MediaPlaybackList list, MediaPlaybackItem item)
+        /// <summary>0xC00D2EE0-0xC00D2F8F: the media player's version of the WinINet errors (2EE7: name not resolved).</summary>
+        private static bool IsMediaNetwork(Exception error)
+        {
+            uint h = (uint)(error?.HResult ?? 0);
+            return h >= 0xC00D2EE0 && h <= 0xC00D2F8F;
+        }
+
+        // Set for the rest of the session once the media player failed to reach a server while the
+        // phone was online: songs then go through HttpAudioStream.
+        private static volatile bool _ownStreams;
+
+        /// <summary>Stops on the item; false if it wasn't its turn yet. quiet: the caller retries at once.</summary>
+        private bool Stall(MediaPlaybackList list, MediaPlaybackItem item, bool quiet = false)
         {
             lock (_gate)
             {
-                if (list != _list || _stalledAt >= 0) return;
+                if (list != _list || _stalledAt >= 0) return false;
                 _netFailed.Add(item);
                 int p = _order.IndexOf(_items.IndexOf(item));
-                if (p < 0) return;
+                if (p < 0) return false;
                 // The next song, opened early, while this one still plays: let this one finish.
-                if (!ReferenceEquals(list.CurrentItem, item) && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) return;
+                if (!ReferenceEquals(list.CurrentItem, item) && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) return false;
                 // Songs just before it that failed the same way were passed over: go back to the first.
                 while (p > 0 && _netFailed.Contains(_items[_order[p - 1]])) p--;
                 _stalledAt = p;
                 _index = p;
             }
             StopFade();
+            if (quiet) return true;
             _mp.Pause();
             MetroTunes.ErrorLog.Note("playback: connection lost, stopped at song " + (_stalledAt + 1));
             Ui.Toast("no connection, so the music stopped. press play to try again.");
             Raise();
+            return true;
         }
 
         /// <summary>Opens the queue again at a play-order position after the connection was lost.</summary>

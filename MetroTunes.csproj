@@ -68,6 +68,7 @@
     </Compile>
     <Compile Include="Core\Models.cs" />
     <Compile Include="Core\Http.cs" />
+    <Compile Include="Core\HttpAudioStream.cs" />
     <Compile Include="Core\Google.cs" />
     <Compile Include="Core\Music.cs" />
     <Compile Include="Core\MusicParser.cs" />
