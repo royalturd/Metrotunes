@@ -501,12 +501,15 @@ namespace MetroTunes.Services
             MetroTunes.ErrorLog.Note("playback: item failed: " + args.Error.ErrorCode + " 0x" + (args.Error.ExtendedError?.HResult ?? 0).ToString("X8")
                 + " " + args.Error.ExtendedError?.Message + (id != null ? " (" + id + ")" : "") + ", device: " + (_mp.AudioDevice?.Name ?? "default"));
             if (sender != _list) return;
+            bool offline = Ui.Offline();
             int streak = ++_failStreak;
             if (streak >= sender.Items.Count)
             {
                 // Everything failed in a row: stop instead of cycling through the queue.
                 Debug.WriteLine("All queued items failed; stopping.");
                 _mp.Pause();
+                Ui.Toast(offline ? "you're offline, so the music stopped. check your connection."
+                                 : "couldn't play any of these songs. try another mix.");
                 Raise();
                 return;
             }
@@ -514,9 +517,21 @@ namespace MetroTunes.Services
             // and only if there is something after it in play order.
             var cur = sender.CurrentItem;
             bool more;
-            lock (_gate) { more = _index + 1 < _snapshot.Count || _repeat; }
+            Track failed = null;
+            lock (_gate)
+            {
+                more = _index + 1 < _snapshot.Count || _repeat;
+                int k = _items.IndexOf(args.Item);
+                if (k >= 0 && k < _queue.Count) failed = _queue[k];
+            }
+            string why = offline ? "no connection" : "not available";
+            string name = failed == null || string.IsNullOrEmpty(failed.Title) ? "" : Ui.Lower(failed.Title) + " · ";
             if (cur != null && ReferenceEquals(cur, args.Item) && more)
+            {
                 sender.MoveNext();
+                Ui.Toast("skipped: " + name + why);
+            }
+            else if (ReferenceEquals(cur, args.Item)) Ui.Toast("couldn't play this song: " + why);
             Raise();
         }
 

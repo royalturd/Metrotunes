@@ -69,16 +69,17 @@ namespace MetroTunes
             if (ex is OutOfMemoryException)
                 return;
             e.Handled = true;
-            ShowStatus("something went wrong. details are in errors.log.");
+            Ui.Toast("something went wrong. details are in errors.log.");
         }
 
         private static Popup _statusPopup;
 
-        /// <summary>Short non-blocking banner at the top of the window (UI thread only).</summary>
-        private static void ShowStatus(string text)
+        /// <summary>Short non-blocking banner at the top of the window (UI thread; see Ui.Toast).</summary>
+        internal static void ShowStatus(string text)
         {
             try
             {
+                if (!Window.Current.Visible) return;
                 if (_statusPopup != null) _statusPopup.IsOpen = false;
                 var width = Window.Current.Bounds.Width;
                 var banner = new Border
@@ -285,12 +286,53 @@ namespace MetroTunes
             }
         }
 
-        /// <summary>Error message suitable for the in-page error text.</summary>
-        public static string Message(Exception ex)
+        /// <summary>
+        /// One plain message for any load failure, MixRadio style: no raw exception text (that goes
+        /// to errors.log). retry: the page has a retry link under the message.
+        /// </summary>
+        public static string Message(Exception ex, bool retry = true)
         {
-            var m = ex == null ? null : ex.Message;
-            if (string.IsNullOrWhiteSpace(m)) m = "something went wrong";
-            return "couldn't load this. " + m;
+            if (ex != null) ErrorLog.Append(ex);
+            string m;
+            if (Offline() || IsNetwork(ex)) m = "you're offline. check your connection";
+            else if (ex is TaskCanceledException || ex is TimeoutException) m = "youtube music is taking too long to answer";
+            else if (ex is HttpStatusException && ((HttpStatusException)ex).StatusCode == 404) m = "this isn't available any more";
+            else m = "couldn't load this right now";
+            return m + (retry ? ", then tap retry." : ".");
+        }
+
+        /// <summary>No internet connection right now (false when it can't tell).</summary>
+        public static bool Offline()
+        {
+            try
+            {
+                var p = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+                return p == null || p.GetNetworkConnectivityLevel() != Windows.Networking.Connectivity.NetworkConnectivityLevel.InternetAccess;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>WinINet errors (0x80072EE0-0x80072F8F): no route, name not resolved, connection reset.</summary>
+        private static bool IsNetwork(Exception ex)
+        {
+            for (; ex != null; ex = ex.InnerException)
+            {
+                uint h = (uint)ex.HResult;
+                if (h >= 0x80072EE0 && h <= 0x80072F8F) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The banner at the top of the window, from any thread. Shown only while the app is on screen.</summary>
+        public static void Toast(string text)
+        {
+            try
+            {
+                var d = Windows.ApplicationModel.Core.CoreApplication.MainView.CoreWindow.Dispatcher;
+                if (d.HasThreadAccess) App.ShowStatus(text);
+                else { var ignored = d.RunAsync(CoreDispatcherPriority.Normal, () => App.ShowStatus(text)); }
+            }
+            catch (Exception ex) { Debug.WriteLine("toast: " + ex.Message); }
         }
     }
 

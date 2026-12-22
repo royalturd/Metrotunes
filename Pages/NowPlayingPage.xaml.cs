@@ -300,13 +300,13 @@ namespace MetroTunes
             else
             {
                 try { lyrics = await Music.LyricsAsync(lyricsId); }
-                catch (Exception ex) { error = Ui.Message(ex); }
+                catch (Exception ex) { error = Ui.Message(ex, false); }
             }
             if (_lyricsFor != id) return;   // the song changed while loading
 
             _hasLyrics = lyrics != null;
             LyricsText.Text = lyrics != null ? lyrics.Text
-                : error != null ? "lyrics could not be loaded. " + error
+                : error != null ? "no lyrics right now: " + error
                 : "no lyrics for this song.";
             LyricsText.Opacity = _hasLyrics ? 1 : 0.6;
             LyricsSource.Text = lyrics != null && !string.IsNullOrEmpty(lyrics.Source)
@@ -377,7 +377,7 @@ namespace MetroTunes
             }
             catch (Exception ex)
             {
-                if (_active) ShowRateStatus(Ui.Message(ex));
+                if (_active) ShowRateStatus(Ui.Message(ex, false));
             }
             finally { _findingArtist = false; }
         }
@@ -691,7 +691,7 @@ namespace MetroTunes
             catch (Exception ex)
             {
                 Debug.WriteLine("rate: " + ex);
-                RateStatus.Text = "couldn't save the rating. " + ex.Message;
+                RateStatus.Text = "couldn't save the rating: " + Ui.Message(ex, false);
                 RateStatus.Visibility = Visibility.Visible;
             }
             finally
