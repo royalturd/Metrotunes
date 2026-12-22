@@ -77,7 +77,10 @@
             </PivotItem>
         </Pivot>
 
-        <TextBlock x:Name="EmptyText" Grid.Row="1" Style="{StaticResource LargeText}" TextWrapping="Wrap"
-                   TextTrimming="None" Margin="0,60,0,0" Visibility="Collapsed" />
+        <StackPanel x:Name="EmptyPanel" Grid.Row="1" Margin="0,60,0,0" Visibility="Collapsed">
+            <TextBlock x:Name="EmptyText" Style="{StaticResource LargeText}" TextWrapping="Wrap" TextTrimming="None" />
+            <Button x:Name="AllowButton" Content="look for music" Style="{StaticResource LinkButton}"
+                    Foreground="{StaticResource MixAccentBrush}" Margin="0,18,0,0" Click="Allow_Click" />
+        </StackPanel>
     </Grid>
 </UserControl>

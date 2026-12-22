@@ -424,5 +424,27 @@
                 </Grid>
             </PivotItem>
         </Pivot>
+
+        <!-- First run only (Welcome): what "play me" does, and whether to look for music on the phone -->
+        <Grid x:Name="WelcomePanel" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                <StackPanel Margin="18,24,18,24">
+                    <TextBlock Text="hi." FontFamily="{StaticResource FontLight}" FontSize="72" Margin="-3,0,0,0" />
+                    <TextBlock Style="{StaticResource LargeText}" TextWrapping="Wrap" TextTrimming="None" Margin="0,12,0,18"
+                               Text="tap play me for a mix. no sign-in needed." />
+                    <Button Style="{StaticResource MenuTile}" HorizontalAlignment="Left" Click="WelcomePlay_Click">
+                        <Grid>
+                            <Image Source="ms-appx:///Assets/mr/PlayMeTileIcon.png" Stretch="Uniform" />
+                            <TextBlock Text="play me" Style="{StaticResource TileText}" />
+                        </Grid>
+                    </Button>
+                    <TextBlock Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None" Margin="0,24,0,12"
+                               Text="metrotunes can also play the music saved on this phone and its sd card. want it to look for some?" />
+                    <Button Content="look for music" Style="{StaticResource LinkButton}"
+                            Foreground="{StaticResource MixAccentBrush}" Click="WelcomeYes_Click" />
+                    <Button Content="not now" Style="{StaticResource LinkButton}" Margin="0,12,0,0" Click="WelcomeNo_Click" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Page>

@@ -111,6 +111,23 @@ namespace MetroTunes.Core
             lock (Gate) { LocalSong s; return _songs.TryGetValue(path, out s) ? s : null; }
         }
 
+        private const string AllowedKey = "phone_music_allowed";
+
+        /// <summary>
+        /// The user said yes to looking for music on the phone (welcome screen, the local music
+        /// section or settings). Until then nothing is scanned; "open file" still works.
+        /// </summary>
+        public static bool Allowed
+        {
+            get { return ApplicationData.Current.LocalSettings.Values[AllowedKey] as bool? ?? false; }
+            set
+            {
+                ApplicationData.Current.LocalSettings.Values[AllowedKey] = value;
+                if (value && _started) Rescan();
+                Raise();
+            }
+        }
+
         /// <summary>Loads the saved index and starts scanning and watching. Safe to call more than once.</summary>
         public static void Start()
         {
@@ -125,12 +142,12 @@ namespace MetroTunes.Core
             {
                 await LoadAsync();
                 Raise();
-                await ScanAsync();
+                if (Allowed) await ScanAsync();
                 _timer = ThreadPoolTimer.CreatePeriodicTimer(t => { if (_foreground) Rescan(); }, TimeSpan.FromSeconds(45));
             });
         }
 
-        public static void Rescan() { var ignored = Task.Run(() => ScanAsync()); }
+        public static void Rescan() { if (Allowed) { var ignored = Task.Run(() => ScanAsync()); } }
 
         // ------------------------------------------------------------------ scan
 

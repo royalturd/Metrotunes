@@ -123,8 +123,12 @@ namespace MetroTunes
 
             bool none = all.Count == 0;
             Tabs.Visibility = Ui.Show(!none);
-            EmptyText.Visibility = Ui.Show(none);
-            EmptyText.Text = LocalMusic.Scanning ? "looking for music on your phone…"
+            bool allowed = LocalMusic.Allowed;
+            EmptyPanel.Visibility = Ui.Show(none);
+            AllowButton.Visibility = Ui.Show(!allowed);
+            RescanButton.Visibility = Ui.Show(allowed && _args == null);
+            EmptyText.Text = !allowed ? "metrotunes can play the music saved on this phone and its sd card."
+                : LocalMusic.Scanning ? "looking for music on your phone…"
                 : "no music found. copy mp3 files to the phone or the sd card, or use open file.";
         }
 
@@ -269,6 +273,8 @@ namespace MetroTunes
             int i = _folderSongs.IndexOf(row.Song);
             if (i >= 0) Play(_folderSongs, i);
         }
+
+        private void Allow_Click(object sender, RoutedEventArgs e) => LocalMusic.Allowed = true;
 
         private void Rescan_Click(object sender, RoutedEventArgs e)
         {

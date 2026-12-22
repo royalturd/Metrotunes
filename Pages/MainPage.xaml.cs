@@ -87,6 +87,7 @@ namespace MetroTunes
             if (_parked.Count > 0) { foreach (var p in _parked) p.Key.ItemsSource = p.Value; _parked.Clear(); }
             BlurMenu.IsChecked = Backdrop.Blur;
             SignOutMenu.Visibility = Ui.Show(Google.SignedIn);
+            if (Welcome.Needed) ShowWelcome(true);
             UpdatePlayer();
             LoadRecentTiles();
             RecentSearches.ItemsSource = Recent.Searches();
@@ -232,6 +233,8 @@ namespace MetroTunes
                 }
                 if (seed == null)
                 {
+                    // Right after start-up the mixes may still be on their way: wait for them.
+                    while (_home == null && _mixesLoading) await Task.Delay(100);
                     if (_home == null) await LoadMixesAsync();
                     seed = FirstHomeSong();
                 }
@@ -249,6 +252,30 @@ namespace MetroTunes
                     if (it.Kind == ItemKind.Song) return Ui.ToTrack(it);
             return null;
         }
+
+        // ---------------------------------------------------------------- first run
+
+        private void ShowWelcome(bool show)
+        {
+            WelcomePanel.Visibility = Ui.Show(show);
+            BottomAppBar.Visibility = Ui.Show(!show);
+            if (!show) Welcome.Done();
+        }
+
+        private void WelcomePlay_Click(object sender, RoutedEventArgs e)
+        {
+            ShowWelcome(false);
+            PlayMe_Click(sender, e);
+        }
+
+        private void WelcomeYes_Click(object sender, RoutedEventArgs e)
+        {
+            ShowWelcome(false);
+            LocalMusic.Allowed = true;
+            Hub.SelectedIndex = LocalIndex;
+        }
+
+        private void WelcomeNo_Click(object sender, RoutedEventArgs e) => ShowWelcome(false);
 
         // ---------------------------------------------------------------- live tiles
 

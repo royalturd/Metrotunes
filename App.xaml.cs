@@ -58,6 +58,7 @@ namespace MetroTunes
                 Screensaver.Init(frame);
                 LockScreenArt.Init();
             }
+            Welcome.Init();
             if (frame.Content == null)
                 frame.Navigate(typeof(MainPage));
             Window.Current.Activate();
@@ -378,6 +379,29 @@ namespace MetroTunes
                 else { var ignored = d.RunAsync(CoreDispatcherPriority.Normal, () => App.ShowStatus(text)); }
             }
             catch (Exception ex) { Debug.WriteLine("toast: " + ex.Message); }
+        }
+    }
+
+    /// <summary>Whether the first-run welcome (MainPage) still has to be shown.</summary>
+    public static class Welcome
+    {
+        private const string Key = "welcomed";
+
+        public static bool Needed => !(ApplicationData.Current.LocalSettings.Values[Key] as bool? ?? false);
+
+        public static void Done() => ApplicationData.Current.LocalSettings.Values[Key] = true;
+
+        /// <summary>
+        /// Someone updating from an older version has seen the app already: no welcome, and their
+        /// phone music keeps being scanned as before. Call before the first page loads.
+        /// </summary>
+        public static void Init()
+        {
+            if (!Needed) return;
+            var v = ApplicationData.Current.LocalSettings.Values;
+            if (!v.ContainsKey("phone_music_v") && !v.ContainsKey("recent_tracks")) return;
+            LocalMusic.Allowed = true;
+            Done();
         }
     }
 
