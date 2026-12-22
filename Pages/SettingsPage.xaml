@@ -5,7 +5,8 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- Every setting in one place, reached from home's "..." menu. Laid out like the audio settings. -->
+    <!-- Every setting on one page, reached from home's app bar: account, audio, player, local music.
+         The audio part is MixRadio's audio settings (pages\settings\audiosettings.xaml). -->
     <Page.Resources>
         <Style x:Key="SectionText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MixAccentBrush}" />
@@ -13,6 +14,13 @@
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="CharacterSpacing" Value="120" />
             <Setter Property="Margin" Value="0,30,0,10" />
+        </Style>
+        <Style x:Key="NoteText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
         </Style>
     </Page.Resources>
 
@@ -26,10 +34,29 @@
         <local:TopBar Text="metrotunes" />
         <TextBlock Grid.Row="1" Text="settings" Style="{StaticResource TitleText}" Margin="18,-8,12,12" />
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden">
-            <StackPanel Margin="18,0,18,24">
-                <TextBlock Text="AUDIO" Style="{StaticResource SectionText}" Margin="0,0,0,10" />
-                <Button Content="quality, gapless, crossfade" Style="{StaticResource LinkButton}" Click="Audio_Click" />
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Hidden">
+            <StackPanel x:Name="Sections" Margin="18,0,18,24">
+                <TextBlock Text="ACCOUNT" Style="{StaticResource SectionText}" Margin="0,0,0,10" />
+                <local:AccountView x:Name="Account" />
+
+                <TextBlock x:Name="AudioHeader" Text="AUDIO" Style="{StaticResource SectionText}" />
+                <ToggleSwitch x:Name="WifiSwitch" Header="high quality on wi-fi" OnContent="on" OffContent="off"
+                              Toggled="Wifi_Toggled" />
+                <ToggleSwitch x:Name="CellSwitch" Header="high quality on mobile data" OnContent="on" OffContent="off"
+                              Margin="0,12,0,0" Toggled="Cell_Toggled" />
+                <TextBlock Style="{StaticResource NoteText}"
+                           Text="high quality is about 128 kbps, low about 48 kbps. the change applies from the next song." />
+                <ToggleSwitch x:Name="GaplessSwitch" Header="gapless playback" OnContent="on" OffContent="off"
+                              Margin="0,18,0,0" Toggled="Gapless_Toggled" />
+                <Grid Margin="0,18,0,0">
+                    <TextBlock Text="crossfade" Style="{StaticResource NormalText}" Foreground="White" Margin="0" />
+                    <TextBlock x:Name="CrossfadeText" Style="{StaticResource NormalText}" Foreground="White" Margin="0"
+                               HorizontalAlignment="Right" />
+                </Grid>
+                <Slider x:Name="CrossfadeSlider" Minimum="0" Maximum="12" StepFrequency="1" SmallChange="1"
+                        Margin="0,4,0,0" ValueChanged="Crossfade_Changed" />
+                <TextBlock Style="{StaticResource NoteText}" Margin="0"
+                           Text="blends the end of a song into the next. albums and folders played in order stay gapless." />
 
                 <TextBlock Text="PLAYER" Style="{StaticResource SectionText}" />
                 <ToggleSwitch x:Name="ScreensaverSwitch" Header="screensaver" OnContent="on" OffContent="off"
@@ -44,9 +71,6 @@
                 <TextBlock Text="LOCAL MUSIC" Style="{StaticResource SectionText}" />
                 <ToggleSwitch x:Name="LocalSwitch" Header="look for music on this phone" OnContent="on" OffContent="off"
                               Toggled="Local_Toggled" />
-
-                <TextBlock Text="ACCOUNT" Style="{StaticResource SectionText}" />
-                <Button x:Name="AccountButton" Style="{StaticResource LinkButton}" Click="Account_Click" />
 
                 <TextBlock x:Name="VersionText" Style="{StaticResource SubtleText}" Margin="0,36,0,0" />
             </StackPanel>

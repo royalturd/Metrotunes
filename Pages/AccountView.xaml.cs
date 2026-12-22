@@ -8,34 +8,34 @@ using Windows.Graphics.Display;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Imaging;
-using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>Google device-flow sign-in, OAuth client entry, sign-out.</summary>
-    public sealed partial class SignInPage : Page
+    /// <summary>
+    /// The account section of the settings page: Google device-flow sign-in, OAuth client entry,
+    /// sign-out. The page calls Open when it is shown and Close when it is left.
+    /// </summary>
+    public sealed partial class AccountView : UserControl
     {
         private CancellationTokenSource _cts;
         private bool _editingClient;
 
-        public SignInPage()
+        private bool _goBack;   // opened by a "sign in" link elsewhere: return there when done
+
+        public AccountView()
         {
             InitializeComponent();
         }
 
-        protected override void OnNavigatedTo(NavigationEventArgs e)
+        /// <summary>signIn: start signing in at once, and go back to the page before when it is done.</summary>
+        public void Open(bool signIn)
         {
-            base.OnNavigatedTo(e);
             Refresh();
-            // Nothing to fill in: go straight to the QR code.
-            if (e.NavigationMode != NavigationMode.Back && SignedOutPanel.Visibility == Visibility.Visible) StartSignIn();
+            _goBack = signIn && SignedOutPanel.Visibility == Visibility.Visible;
+            if (_goBack) SignIn_Click(null, null);
         }
 
-        protected override void OnNavigatedFrom(NavigationEventArgs e)
-        {
-            base.OnNavigatedFrom(e);
-            CancelPolling();
-        }
+        public void Close() => CancelPolling();
 
         private void CancelPolling()
         {
@@ -55,18 +55,16 @@ namespace MetroTunes
                 configured = Google.IsConfigured;
                 signedIn = Google.SignedIn;
             }
-            catch (Exception ex) { Debug.WriteLine("SignInPage: " + ex.Message); }
+            catch (Exception ex) { Debug.WriteLine("account: " + ex.Message); }
 
-            bool showClient = !configured || _editingClient;
+            bool showClient = _editingClient;
             ClientPanel.Visibility = Ui.Show(showClient);
-            CancelClientButton.Visibility = Ui.Show(configured);
             SignedOutPanel.Visibility = Ui.Show(!showClient && !signedIn && _cts == null);
             CodePanel.Visibility = Ui.Show(!showClient && _cts != null);
             SignedInPanel.Visibility = Ui.Show(!showClient && signedIn && _cts == null);
             // With a built-in client there is nothing to change, unless an own client is in use.
             ChangeClientOut.Visibility = ChangeClientIn.Visibility =
-                Ui.Show(!Google.HasBuiltInClient || Google.HasCustomClient);
-            Heading.Text = showClient ? "google client" : (signedIn ? "account" : "sign in");
+                Ui.Show(configured && (!Google.HasBuiltInClient || Google.HasCustomClient));
 
             if (showClient)
             {
@@ -122,6 +120,13 @@ namespace MetroTunes
                 Busy.Visibility = Visibility.Collapsed;
             }
             Refresh();
+            // The client was all that was missing: carry on with the sign-in.
+            if (SignedOutPanel.Visibility == Visibility.Visible && SafeConfigured()) StartSignIn();
+        }
+
+        private static bool SafeConfigured()
+        {
+            try { return Google.IsConfigured; } catch (Exception) { return false; }
         }
 
         private void CancelClient_Click(object sender, RoutedEventArgs e)
@@ -138,7 +143,14 @@ namespace MetroTunes
             Refresh();
         }
 
-        private void SignIn_Click(object sender, RoutedEventArgs e) => StartSignIn();
+        /// <summary>Straight to the QR code; a build without a client asks for the user's own first.</summary>
+        private void SignIn_Click(object sender, RoutedEventArgs e)
+        {
+            if (SafeConfigured()) { StartSignIn(); return; }
+            _editingClient = true;
+            ShowError(null);
+            Refresh();
+        }
 
         /// <summary>Gets a device code, shows it with the QR code, and waits for the user to approve.</summary>
         private async void StartSignIn()
@@ -164,7 +176,8 @@ namespace MetroTunes
                 await Google.FinishSignInAsync(dc, cts.Token);
                 if (cts.IsCancellationRequested) return;
                 _cts = null;
-                if (!Nav.Back()) Refresh();
+                Refresh();
+                if (_goBack) { _goBack = false; Nav.Back(); }
             }
             catch (OperationCanceledException)
             {

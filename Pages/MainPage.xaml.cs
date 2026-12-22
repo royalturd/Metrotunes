@@ -536,7 +536,7 @@ namespace MetroTunes
             if (it != null) Nav.Go(typeof(CollectionPage), new CollectionArgs { Item = it, FromLibrary = true });
         }
 
-        private void SignIn_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SignInPage));
+        private void SignIn_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SettingsPage), SettingsPage.SignIn);
 
         /// <summary>No help pages of our own: open the project page.</summary>
         private async void Help_Click(object sender, RoutedEventArgs e)

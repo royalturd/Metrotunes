@@ -106,10 +106,10 @@
     </Page.Resources>
 
     <!-- MixRadio's HomeApplicationBar (mainpage.xaml:34): account and help buttons, opacity 0.7.
-         Its only menu item was "debug"; ours opens the settings. -->
+         Ours opens the settings, which hold the account. -->
     <Page.BottomAppBar>
         <CommandBar ClosedDisplayMode="Compact" Background="{StaticResource AppBarBrush}">
-            <AppBarButton Label="account" Click="SignIn_Click">
+            <AppBarButton Label="settings" Click="Settings_Click">
                 <AppBarButton.Icon>
                     <FontIcon Glyph="&#xE713;" />
                 </AppBarButton.Icon>
@@ -119,9 +119,6 @@
                     <FontIcon Glyph="&#xE897;" />
                 </AppBarButton.Icon>
             </AppBarButton>
-            <CommandBar.SecondaryCommands>
-                <AppBarButton Label="settings" Click="Settings_Click" />
-            </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
 

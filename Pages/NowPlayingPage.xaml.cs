@@ -419,7 +419,7 @@ namespace MetroTunes
             RateStatus.Visibility = Visibility.Visible;
         }
 
-        private void AudioSettings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioSettingsPage));
+        private void AudioSettings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SettingsPage), SettingsPage.Audio);
         private void AudioInfo_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioInfoPage));
 
         private void Album_Click(object sender, RoutedEventArgs e)

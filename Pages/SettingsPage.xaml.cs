@@ -8,9 +8,14 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>All settings in one place; audio and account open their own pages.</summary>
+    /// <summary>
+    /// All settings on one page. Parameter SignIn starts signing in at once; Audio scrolls to the
+    /// audio section.
+    /// </summary>
     public sealed partial class SettingsPage : Page
     {
+        public const string SignIn = "signin", Audio = "audio";
+
         private bool _loading = true;   // controls fire changes while the page fills
 
         public SettingsPage()
@@ -32,12 +37,59 @@ namespace MetroTunes
             LockArtSwitch.IsOn = LockScreenArt.Enabled;
             BlurSwitch.IsOn = Backdrop.Blur;
             LocalSwitch.IsOn = LocalMusic.Allowed;
-            AccountButton.Content = Google.SignedIn ? "signed in" : "sign in";
+            WifiSwitch.IsOn = AudioQuality.HighOnWifi;
+            CellSwitch.IsOn = AudioQuality.HighOnCellular;
+            GaplessSwitch.IsOn = PlaybackSettings.Gapless;
+            CrossfadeSlider.Value = PlaybackSettings.CrossfadeSeconds;
+            PaintCrossfade();
             _loading = false;
+
+            bool fresh = e.NavigationMode != NavigationMode.Back;
+            Account.Open(fresh && e.Parameter as string == SignIn);
+            if (fresh && e.Parameter as string == Audio) Loaded += ScrollToAudio;
         }
 
-        private void Audio_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AudioSettingsPage));
-        private void Account_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SignInPage));
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            base.OnNavigatedFrom(e);
+            Account.Close();
+        }
+
+        private void ScrollToAudio(object sender, RoutedEventArgs e)
+        {
+            Loaded -= ScrollToAudio;
+            UpdateLayout();
+            var y = AudioHeader.TransformToVisual(Sections).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            Scroller.ChangeView(null, y, null, true);
+        }
+
+        private void Wifi_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) AudioQuality.HighOnWifi = WifiSwitch.IsOn;
+        }
+
+        private void Cell_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) AudioQuality.HighOnCellular = CellSwitch.IsOn;
+        }
+
+        private void Gapless_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) PlaybackSettings.Gapless = GaplessSwitch.IsOn;
+        }
+
+        private void Crossfade_Changed(object sender, Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+        {
+            if (!_loading) PlaybackSettings.CrossfadeSeconds = (int)Math.Round(e.NewValue);
+            PaintCrossfade();
+        }
+
+        private void PaintCrossfade()
+        {
+            if (CrossfadeText == null) return;   // the slider fires while the page builds
+            var s = (int)Math.Round(CrossfadeSlider.Value);
+            CrossfadeText.Text = s == 0 ? "off" : s + " s";
+        }
 
         private void Screensaver_Toggled(object sender, RoutedEventArgs e)
         {

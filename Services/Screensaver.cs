@@ -145,7 +145,7 @@ namespace MetroTunes.Services
         {
             if (!Window.Current.Visible) return;
             // Never cover the sign-in code the user is copying to another device.
-            if ((Window.Current.Content as Frame)?.Content is SignInPage) { _idle.Start(); return; }
+            if ((Window.Current.Content as Frame)?.Content is SettingsPage) { _idle.Start(); return; }
             Show();
         }
 
