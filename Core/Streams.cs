@@ -111,6 +111,7 @@ namespace MetroTunes.Core
                     {
                         // "Sign in to confirm you're not a bot": the visitor id was refused, not the song.
                         MetroTunes.ErrorLog.Note("streams: visitor id refused, trying a new one");
+                        visitor = Music.VisitorData;
                         reply = await PostPlayerAsync(c, videoId);
                         status = reply.Str("playabilityStatus", "status");
                     }
@@ -128,8 +129,26 @@ namespace MetroTunes.Core
                         continue;
                     }
                     var uri = new Uri(url);
-                    // The other clients' links may stop with a 403 after the first megabyte.
-                    if (c != Clients[0] && !await ServesEndAsync(uri))
+                    // YouTube gives some visitor ids (about 3 in 10, seen 2026-12-25) links that stop with a
+                    // 403 after the start of the song. An id does so for every song or for none, so look for
+                    // one that doesn't and stay with it.
+                    bool whole = c == Clients[0] && visitor != null && visitor == _goodVisitor || await ServesEndAsync(uri);
+                    int swaps = 0;
+                    while (!whole && c == Clients[0] && swaps < MaxVisitorSwaps && await Music.RenewVisitorAsync(visitor, true))
+                    {
+                        swaps++;
+                        visitor = Music.VisitorData;
+                        reply = await PostPlayerAsync(c, videoId);
+                        var again = PickAudio(reply.Arr("streamingData", "adaptiveFormats"), high);
+                        if (again == null) continue;
+                        url = again;
+                        uri = new Uri(url);
+                        whole = await ServesEndAsync(uri);
+                    }
+                    if (swaps > 0) MetroTunes.ErrorLog.Note("streams: links were cut off, " + (whole ? "fine" : "still so") + " after " + swaps + " new visitor id(s)");
+                    // A short song fits in the part that is always served, so it proves nothing.
+                    if (whole && c == Clients[0] && LengthOf(uri) > 2000000) _goodVisitor = visitor;
+                    if (!whole)
                     {
                         tried += c.Name + ": cut-off link; ";
                         last = c.Name + ": the link does not serve the whole song";
@@ -222,12 +241,21 @@ namespace MetroTunes.Core
             return System.Text.RegularExpressions.Regex.Replace(s, @"[^\p{L}\p{M}\p{N}]+", " ").Trim();
         }
 
+        private const int MaxVisitorSwaps = 6;
+        private static volatile string _goodVisitor;   // the visitor id whose links serve whole songs
+
+        /// <summary>Bytes in the stream according to its link, 0 if it doesn't say.</summary>
+        private static long LengthOf(Uri uri)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(uri.Query, "[?&]clen=([0-9]+)");
+            return m.Success && long.TryParse(m.Groups[1].Value, out var n) ? n : 0;
+        }
+
         /// <summary>Whether the link gives out the last bytes of the song too.</summary>
         private static async Task<bool> ServesEndAsync(Uri uri)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(uri.Query, "[?&]clen=([0-9]+)");
-            long length;
-            if (!m.Success || !long.TryParse(m.Groups[1].Value, out length) || length < 2) return true;
+            long length = LengthOf(uri);
+            if (length < 2) return true;
             using (var req = new HttpRequestMessage(HttpMethod.Get, uri))
             {
                 req.Headers.TryAppendWithoutValidation("Range", "bytes=" + (length - 2) + "-" + (length - 1));
@@ -235,9 +263,10 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>Drops a song's saved link, so the next play asks for a new one.</summary>
+        /// <summary>Drops a song's saved link, so the next play asks for a new one, and checks the visitor id again.</summary>
         public static void Forget(string videoId)
         {
+            _goodVisitor = null;
             lock (Gate)
             {
                 if (Copies.TryGetValue(videoId, out var copy)) videoId = copy;

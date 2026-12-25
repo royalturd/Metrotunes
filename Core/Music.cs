@@ -276,14 +276,14 @@ namespace MetroTunes.Core
 
         /// <summary>
         /// Replaces a visitor id YouTube no longer accepts. False if refused is not worth replacing
-        /// again yet (at most once a minute); true if there is another one to try now.
+        /// again yet (at most once a minute, unless now); true if there is another one to try now.
         /// </summary>
-        internal static async Task<bool> RenewVisitorAsync(string refused)
+        internal static async Task<bool> RenewVisitorAsync(string refused, bool now = false)
         {
             lock (Gate)
             {
                 if (_visitorData != refused && !string.IsNullOrEmpty(_visitorData)) return true;   // another song did it
-                if (DateTime.UtcNow - _visitorRenewed < TimeSpan.FromMinutes(1)) return false;
+                if (!now && DateTime.UtcNow - _visitorRenewed < TimeSpan.FromMinutes(1)) return false;
                 _visitorRenewed = DateTime.UtcNow;
                 _visitorData = null;
             }

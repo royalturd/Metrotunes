@@ -561,6 +561,7 @@ namespace MetroTunes.Services
                 Stall(sender, args.Item);
                 return;
             }
+            if (id != null) Streams.Forget(id);   // its link may be the trouble
             int streak = ++_failStreak;
             if (streak >= sender.Items.Count)
             {
