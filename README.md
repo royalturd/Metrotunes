@@ -61,6 +61,8 @@ Console, enable **YouTube Data API v3** and create an OAuth client of type
 client ID and secret, scan the QR code with another device and enter the code shown.
 The ID and secret stay on the phone.
 
+> **Google's "unverified app" warning.** Google has not verified the client you make, so while signing in you will see a page saying **Google hasn't verified this app**. That is expected: it is your own client. Check that it shows the name you gave it, then choose **Advanced** (or **Continue**) to go on. Never go on for a client you didn't make yourself.
+
 ## To do
 
 - [ ] Artist bio on the artist "about" page

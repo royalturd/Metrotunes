@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.3.0 "Unity" (2026-12-25)
+
+Released together with the first release for Windows Phone 8.1.
+
+### Added
+- **Synced lyrics**: the line being sung is big and bold. They can also show on the screensaver.
+- **Only music in liked songs**: normal videos you liked on YouTube are left out. On by default, with a switch
+  in settings.
+- **Sign in with a QR code**: scan it with another device instead of typing the address.
+- **One settings page** for audio, player, local music and sign-in.
+- **Welcome screen** the first time the app opens.
+
+### Changed
+- The publisher is now royalturd, with a new certificate. Uninstall earlier versions first.
+- Mixes show right away: the last ones appear at once and refresh in the background.
+- The app uses less memory, for phones with 1 GB.
+- Error messages are clearer, and a short note shows when a song gets skipped.
+
+### Fixed
+- Songs that YouTube or the phone's player refused now play.
+- Songs no longer stop a while after they start when YouTube cuts off the link.
+- A liked song whose upload was withdrawn plays from its new upload.
+- Losing the connection stops the music instead of skipping through the whole queue.
+- The recently played list is correct again.
+
 ## 1.2.0 (2026-12-21)
 
 ### Added
