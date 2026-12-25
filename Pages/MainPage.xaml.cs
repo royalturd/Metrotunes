@@ -26,6 +26,7 @@ namespace MetroTunes
         private bool _mixesLoading;
 
         private bool? _libraryFor;      // SignedIn value the library was loaded for
+        private bool _libraryMusicOnly; // Google.LikedMusicOnly value it was loaded with
         private bool _libraryLoading;
         private List<Track> _liked;
 
@@ -455,7 +456,8 @@ namespace MetroTunes
         private void EnsureLibrary()
         {
             bool signedIn = SignedIn();
-            if (_libraryFor == signedIn || _libraryLoading) return;
+            bool current = _libraryFor == signedIn && (!signedIn || _libraryMusicOnly == Google.LikedMusicOnly);
+            if (current || _libraryLoading) return;
             if (!signedIn)
             {
                 _libraryFor = false;
@@ -472,6 +474,7 @@ namespace MetroTunes
         private async Task LoadLibraryAsync()
         {
             _libraryLoading = true;
+            _libraryMusicOnly = Google.LikedMusicOnly;
             SignedOutPanel.Visibility = Visibility.Collapsed;
             LibraryError.Visibility = Visibility.Collapsed;
             LibraryPivot.Visibility = Visibility.Visible;

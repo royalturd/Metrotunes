@@ -39,6 +39,7 @@ namespace MetroTunes
             LockArtSwitch.IsOn = LockScreenArt.Enabled;
             BlurSwitch.IsOn = Backdrop.Blur;
             LocalSwitch.IsOn = LocalMusic.Allowed;
+            MusicOnlySwitch.IsOn = Google.LikedMusicOnly;
             WifiSwitch.IsOn = AudioQuality.HighOnWifi;
             CellSwitch.IsOn = AudioQuality.HighOnCellular;
             GaplessSwitch.IsOn = PlaybackSettings.Gapless;
@@ -63,6 +64,12 @@ namespace MetroTunes
             UpdateLayout();
             var y = AudioHeader.TransformToVisual(Sections).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
             Scroller.ChangeView(null, y, null, true);
+        }
+
+        // My music loads the liked songs again when home is shown.
+        private void MusicOnly_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) Google.LikedMusicOnly = MusicOnlySwitch.IsOn;
         }
 
         private void Wifi_Toggled(object sender, RoutedEventArgs e)

@@ -38,6 +38,10 @@
             <StackPanel x:Name="Sections" Margin="18,0,18,24">
                 <TextBlock Text="ACCOUNT" Style="{StaticResource SectionText}" Margin="0,0,0,10" />
                 <local:AccountView x:Name="Account" />
+                <ToggleSwitch x:Name="MusicOnlySwitch" Header="only music in liked songs" OnContent="on" OffContent="off"
+                              Margin="0,18,0,0" Toggled="MusicOnly_Toggled" />
+                <TextBlock Style="{StaticResource NoteText}"
+                           Text="leaves out normal videos you liked on youtube. your likes stay as they are." />
 
                 <TextBlock x:Name="AudioHeader" Text="AUDIO" Style="{StaticResource SectionText}" />
                 <ToggleSwitch x:Name="WifiSwitch" Header="high quality on wi-fi" OnContent="on" OffContent="off"

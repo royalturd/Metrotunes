@@ -64,6 +64,7 @@ The ID and secret stay on the phone.
 ## To do
 
 - [ ] Artist bio on the artist "about" page
+- [x] Music only in liked songs: leave out normal videos, with a switch in settings
 - [ ] Offline mixes / downloads
 - [x] Lyrics
 - [ ] Create-mix tile (pick artists to build a mix)
