@@ -469,7 +469,7 @@ namespace MetroTunes.Services
         private static MediaPlaybackItem CreateItem(Track t)
         {
             var binder = new MediaBinder { Token = t.VideoId };
-            binder.Binding += OnBinding;
+            binder.Binding += (sender, args) => OnBinding(sender, args, t);
             var source = MediaSource.CreateFromMediaBinder(binder);
             source.CustomProperties["id"] = t.VideoId;
             var item = new MediaPlaybackItem(source);
@@ -486,7 +486,7 @@ namespace MetroTunes.Services
             return item;
         }
 
-        private static async void OnBinding(MediaBinder sender, MediaBindingEventArgs args)
+        private static async void OnBinding(MediaBinder sender, MediaBindingEventArgs args, Track t)
         {
             var deferral = args.GetDeferral();
             lock (NoNetwork) NoNetwork.Remove(sender.Token);
@@ -500,7 +500,7 @@ namespace MetroTunes.Services
                     return;
                 }
                 if (Instance._stalledAt >= 0) return;   // the list runs on after a stop: don't look those up
-                var uri = await Streams.ResolveAsync(sender.Token);
+                var uri = await Streams.ResolveAsync(t);
                 if (uri == null) return;
                 if (!_ownStreams) { args.SetUri(uri); return; }
                 var id = sender.Token;

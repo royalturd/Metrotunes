@@ -99,6 +99,7 @@ namespace MetroTunes.Core
 
             string last = "no player client returned a stream";
             string tried = "";
+            int refused = 0;   // clients that say YouTube no longer has the song
             foreach (var c in Clients)
             {
                 try
@@ -115,6 +116,7 @@ namespace MetroTunes.Core
                     }
                     if (status != "OK")
                     {
+                        if (status == "UNPLAYABLE" || status == "ERROR") refused++;
                         last = c.Name + ": " + (reply.Str("playabilityStatus", "reason") ?? status ?? "no playability status");
                         tried += last + "; ";
                         continue;
@@ -149,7 +151,75 @@ namespace MetroTunes.Core
                     tried += last + "; ";
                 }
             }
-            throw new Exception("Cannot play " + videoId + " (" + (tried.Length > 0 ? tried : last) + ")");
+            var message = "Cannot play " + videoId + " (" + (tried.Length > 0 ? tried : last) + ")";
+            if (refused == Clients.Length) throw new UnavailableException(message);
+            throw new Exception(message);
+        }
+
+        // ---------------------------------------------------------------- another copy of the song
+        //
+        // Labels take uploads down and put the same recording up again under a new id. Old likes and
+        // playlists keep the old id, so look for the new one before giving up on the song.
+
+        /// <summary>YouTube does not have this video id any more, or not here.</summary>
+        private sealed class UnavailableException : Exception
+        {
+            public UnavailableException(string message) : base(message) { }
+        }
+
+        private static readonly Dictionary<string, string> Copies = new Dictionary<string, string>();   // withdrawn id, id of its copy
+
+        /// <summary>As above; for a withdrawn upload, the stream of the same recording under another id.</summary>
+        public static async Task<Uri> ResolveAsync(Track t)
+        {
+            string copy;
+            lock (Gate) Copies.TryGetValue(t.VideoId, out copy);
+            if (copy == null)
+            {
+                UnavailableException gone;
+                try { return await ResolveAsync(t.VideoId); }
+                catch (UnavailableException ex) { gone = ex; }
+
+                foreach (var h in await Music.SearchAsync(t.Title + " " + t.Artist, SearchFilter.Songs))
+                {
+                    var s = h.Track;
+                    if (s == null || s.VideoId == t.VideoId || !MusicParser.IsVideoId(s.VideoId)) continue;
+                    if (!SameSong(t.Title, t.Artist, t.Duration, s.Title, s.Artist, s.Duration)) continue;
+                    copy = s.VideoId;
+                    break;
+                }
+                if (copy == null) throw gone;
+            }
+
+            var uri = await ResolveAsync(copy);
+            lock (Gate)
+            {
+                if (!Copies.ContainsKey(t.VideoId)) MetroTunes.ErrorLog.Note("streams: " + t.VideoId + " is withdrawn, playing " + copy);
+                Copies[t.VideoId] = copy;
+                if (Infos.TryGetValue(copy, out var info)) Infos[t.VideoId] = info;
+            }
+            return uri;
+        }
+
+        /// <summary>
+        /// Same title, an artist in common and the same length (when both are known). Strict on
+        /// purpose: a live version, remix or cover is worse than skipping the song.
+        /// </summary>
+        internal static bool SameSong(string title1, string artist1, int seconds1, string title2, string artist2, int seconds2)
+        {
+            var name = Plain(title1);
+            if (name.Length == 0 || name != Plain(title2)) return false;
+            if (seconds1 > 0 && seconds2 > 0 && Math.Abs(seconds1 - seconds2) > 3) return false;
+            var artists = new HashSet<string>(Plain(artist1).Split(' '));
+            artists.Remove(""); artists.Remove("the"); artists.Remove("and");
+            return artists.Overlaps(Plain(artist2).Split(' '));
+        }
+
+        /// <summary>Lower case words without punctuation or a "(feat. ...)" note.</summary>
+        private static string Plain(string s)
+        {
+            s = System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant(), @"[\(\[](feat|ft|with)\b[^\)\]]*[\)\]]", " ");
+            return System.Text.RegularExpressions.Regex.Replace(s, @"[^\p{L}\p{M}\p{N}]+", " ").Trim();
         }
 
         /// <summary>Whether the link gives out the last bytes of the song too.</summary>
@@ -170,6 +240,7 @@ namespace MetroTunes.Core
         {
             lock (Gate)
             {
+                if (Copies.TryGetValue(videoId, out var copy)) videoId = copy;
                 Cache.Remove(videoId + "|h");
                 Cache.Remove(videoId + "|l");
             }
