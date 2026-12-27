@@ -61,7 +61,12 @@
                 <ToggleSwitch x:Name="LocalSwitch" Header="look for music on this phone" OnContent="on" OffContent="off"
                               Toggled="Local_Toggled" />
 
-                <TextBlock x:Name="VersionText" Style="{StaticResource SubtleText}" Margin="0,36,0,0" />
+                <Button Style="{StaticResource LinkButton}" Margin="0,30,0,0" Click="About_Click">
+                    <StackPanel>
+                        <TextBlock Text="about" Style="{StaticResource LargeText}" />
+                        <TextBlock Text="version, updates, error log" Style="{StaticResource SubtleText}" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </ScrollViewer>
     </Grid>

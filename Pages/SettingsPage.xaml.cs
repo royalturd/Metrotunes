@@ -1,7 +1,6 @@
 using System;
 using MetroTunes.Core;
 using MetroTunes.Services;
-using Windows.ApplicationModel;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
@@ -23,8 +22,6 @@ namespace MetroTunes
             InitializeComponent();
             foreach (var secs in Screensaver.DelayChoices)
                 DelayBox.Items.Add(Screensaver.DelayText(TimeSpan.FromSeconds(secs)));
-            var v = Package.Current.Id.Version;
-            VersionText.Text = "metrotunes " + v.Major + "." + v.Minor + "." + v.Build;
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -134,5 +131,7 @@ namespace MetroTunes
         {
             if (!_loading) LocalMusic.Allowed = LocalSwitch.IsOn;
         }
+
+        private void About_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AboutPage));
     }
 }
