@@ -1,0 +1,53 @@
+<Page
+    x:Class="MetroTunes.ErrorLogPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MetroTunes"
+    Background="Black">
+
+    <!-- errors.log (ours, not MixRadio's): shows exactly what would be sent, cleaned by LogReport. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <local:TopBar Text="metrotunes" />
+        <TextBlock Grid.Row="1" Text="error log" Style="{StaticResource TitleText}" Margin="18,-8,12,12" />
+
+        <ListView x:Name="EntryList" Grid.Row="2" Padding="18,0,18,12" SelectionMode="None"
+                  ItemContainerStyle="{StaticResource PlainListItem}" ScrollViewer.VerticalScrollBarVisibility="Hidden">
+            <ListView.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SubtleText}" TextWrapping="Wrap" TextTrimming="None"
+                               Text="sign-in details, links and file names are taken out. song ids stay in, so a broken song can be found." />
+                    <TextBlock Text="PHONE" Style="{StaticResource SectionText}" Margin="0,18,0,4" />
+                    <TextBlock x:Name="PhoneText" Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None" />
+                    <TextBlock Text="LATEST ERRORS" Style="{StaticResource SectionText}" Margin="0,18,0,4" />
+                    <TextBlock x:Name="EmptyText" Text="none so far." Style="{StaticResource NormalText}" Visibility="Collapsed" />
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,8,0,4">
+                        <TextBlock Text="{Binding Time}" Style="{StaticResource SmallText}" />
+                        <TextBlock Text="{Binding Text}" FontSize="13" Foreground="White" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <StackPanel Grid.Row="3" Margin="18,12,18,18">
+            <TextBlock x:Name="StatusText" Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None"
+                       Margin="0,0,0,12" Visibility="Collapsed" />
+            <Button x:Name="ShareButton" Content="share" Style="{StaticResource TileButton}" Height="42" IsEnabled="False"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    Click="Share_Click" />
+            <Button x:Name="ReportButton" Content="copy and report on github" Style="{StaticResource TileButton}" Height="42"
+                    IsEnabled="False" Margin="0,10,0,0" Background="#FF333333" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Click="Report_Click" />
+        </StackPanel>
+    </Grid>
+</Page>

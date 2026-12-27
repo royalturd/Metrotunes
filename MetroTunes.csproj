@@ -84,6 +84,7 @@
     <Compile Include="Core\LocalMusic.cs" />
     <Compile Include="Core\ShelfCache.cs" />
     <Compile Include="Core\Updates.cs" />
+    <Compile Include="Core\LogReport.cs" />
     <Compile Include="Pages\PhoneMusicView.xaml.cs">
       <DependentUpon>PhoneMusicView.xaml</DependentUpon>
     </Compile>
@@ -92,6 +93,9 @@
     </Compile>
     <Compile Include="Pages\AudioInfoPage.xaml.cs">
       <DependentUpon>AudioInfoPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\ErrorLogPage.xaml.cs">
+      <DependentUpon>ErrorLogPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\UpdatePage.xaml.cs">
       <DependentUpon>UpdatePage.xaml</DependentUpon>
@@ -154,6 +158,10 @@
     <Page Include="Pages\AudioInfoPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Pages\ErrorLogPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\UpdatePage.xaml">
       <Generator>MSBuild:Compile</Generator>

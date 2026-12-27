@@ -654,6 +654,26 @@ namespace MetroTunes
             var ignored = WriteAsync(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") + "  " + text + "\r\n\r\n");
         }
 
+        /// <summary>The whole log as it is on the phone; "" when there is none.</summary>
+        public static async Task<string> ReadAsync()
+        {
+            await Lock.WaitAsync();
+            try
+            {
+                var file = await ApplicationData.Current.LocalFolder.TryGetItemAsync(FileName) as StorageFile;
+                return file == null ? "" : await FileIO.ReadTextAsync(file);
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine("ErrorLog read failed: " + e.Message);
+                return "";
+            }
+            finally
+            {
+                Lock.Release();
+            }
+        }
+
         private static async Task WriteAsync(string entry)
         {
             try
