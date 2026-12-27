@@ -93,6 +93,7 @@ namespace MetroTunes
             if (_home == null) StartMixes();
             if (Hub.SelectedIndex == MyMusicIndex || _libraryFor.HasValue) EnsureLibrary();
             UpdateTimer();
+            ShowUpdateNote();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -272,6 +273,28 @@ namespace MetroTunes
         }
 
         private void WelcomeNo_Click(object sender, RoutedEventArgs e) => ShowWelcome(false);
+
+        // ---------------------------------------------------------------- update note
+
+        private Release _update;
+
+        private async void ShowUpdateNote()
+        {
+            _update = await Updates.PendingAsync();
+            if (_update != null) UpdateText.Text = "metrotunes " + _update.Name + " is out";
+            UpdateNote.Visibility = Ui.Show(_update != null);
+        }
+
+        private void UpdateNote_Click(object sender, RoutedEventArgs e)
+        {
+            if (_update != null) Nav.Go(typeof(UpdatePage), _update);
+        }
+
+        private void UpdateHide_Click(object sender, RoutedEventArgs e)
+        {
+            Updates.Hide();
+            UpdateNote.Visibility = Visibility.Collapsed;
+        }
 
         // ---------------------------------------------------------------- live tiles
 

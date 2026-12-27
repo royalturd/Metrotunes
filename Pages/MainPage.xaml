@@ -432,6 +432,27 @@
             </PivotItem>
         </Pivot>
 
+        <!-- A newer version is out (Updates): tap for what's new, x hides it until the next daily check -->
+        <Grid x:Name="UpdateNote" Grid.Row="1" VerticalAlignment="Bottom" Height="58" Background="#FF2E2E2E"
+              Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{StaticResource MixAccentBrush}" />
+            <Button Grid.Column="1" Style="{StaticResource TileButton}" Background="Transparent"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                    Click="UpdateNote_Click">
+                <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="UpdateText" Style="{StaticResource NormalBoldText}" />
+                    <TextBlock Text="tap to see what's new" Style="{StaticResource SmallText}" />
+                </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Content="&#xE711;" Style="{StaticResource GlyphButton}" FontSize="16"
+                    VerticalAlignment="Center" Click="UpdateHide_Click" />
+        </Grid>
+
         <!-- First run only (Welcome): what "play me" does, and whether to look for music on the phone -->
         <Grid x:Name="WelcomePanel" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
             <ScrollViewer VerticalScrollBarVisibility="Hidden">

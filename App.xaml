@@ -89,6 +89,21 @@
             <Setter Property="FontSize" Value="{StaticResource FontSizeHuge}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
+        <!-- Settings-like pages: section heading in the accent, and the small print under a setting -->
+        <Style x:Key="SectionText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MixAccentBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="CharacterSpacing" Value="120" />
+            <Setter Property="Margin" Value="0,30,0,10" />
+        </Style>
+        <Style x:Key="NoteText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+        </Style>
         <!-- Uppercase page title bar text -->
         <Style x:Key="TitleBarText" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
