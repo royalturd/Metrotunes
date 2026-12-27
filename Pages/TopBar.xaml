@@ -71,10 +71,20 @@
             </Button.Template>
         </Button>
 
-        <!-- HomeTitleBarTextBlockStyle (theme.xaml:406): SemiLight, white, word ellipsis -->
-        <TextBlock x:Name="TitleText" Grid.Column="1" Margin="9,0,9,0" VerticalAlignment="Center"
-                   FontFamily="{StaticResource FontSemiLight}" FontSize="{StaticResource FontSizeNormal}"
-                   Foreground="White" TextTrimming="WordEllipsis" IsHitTestVisible="False" />
+        <!-- HomeTitleBarTextBlockStyle (theme.xaml:406): SemiLight, white. Not in MixRadio: while a song
+             plays the title takes turns with the song and artist name, so there are two texts to slide. -->
+        <Grid x:Name="Titles" Grid.Column="1" Margin="9,0,9,0" IsHitTestVisible="False">
+            <TextBlock x:Name="TitleText" VerticalAlignment="Center"
+                       FontFamily="{StaticResource FontSemiLight}" FontSize="{StaticResource FontSizeNormal}"
+                       Foreground="White" TextTrimming="CharacterEllipsis">
+                <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+            </TextBlock>
+            <TextBlock x:Name="OldText" VerticalAlignment="Center" Opacity="0"
+                       FontFamily="{StaticResource FontSemiLight}" FontSize="{StaticResource FontSizeNormal}"
+                       Foreground="White" TextTrimming="CharacterEllipsis">
+                <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+            </TextBlock>
+        </Grid>
         <Rectangle Grid.Column="1" Width="1" Height="33" HorizontalAlignment="Left" VerticalAlignment="Center"
                    Fill="#4DFFFFFF" />
 
