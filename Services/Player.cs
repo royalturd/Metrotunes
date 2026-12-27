@@ -10,27 +10,19 @@ using Windows.Storage.Streams;
 
 namespace MetroTunes.Services
 {
-    /// <summary>
-    /// Single app-wide player: MediaPlayer + MediaPlaybackList. Stream URLs are resolved lazily
-    /// through MediaBinder when the list opens (or prefetches) an item. Changed is raised on a
-    /// background thread; pages marshal to their Dispatcher.
-    ///
-    /// Queue and Index are always in play order: with Shuffle on they follow
-    /// MediaPlaybackList.ShuffledItems, otherwise MediaPlaybackList.Items.
-    /// </summary>
     /// <summary>Gapless playback and crossfade (audio settings).</summary>
     public static class PlaybackSettings
     {
         private const string GaplessKey = "gapless", CrossfadeKey = "crossfade";
 
-        /// <summary>Open the next song early so there is no silence between songs. On by default.</summary>
+        /// <summary>Open the next song early, so there is no silence in between. On by default.</summary>
         public static bool Gapless
         {
             get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[GaplessKey] as bool? ?? true; }
             set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[GaplessKey] = value; }
         }
 
-        /// <summary>Seconds one song blends into the next; 0 is off (the default), at most 12.</summary>
+        /// <summary>How many seconds songs blend into each other. 0 is off (the default), at most 12.</summary>
         public static int CrossfadeSeconds
         {
             get { var v = Windows.Storage.ApplicationData.Current.LocalSettings.Values[CrossfadeKey] as int? ?? 0; return Math.Max(0, Math.Min(12, v)); }
@@ -38,6 +30,11 @@ namespace MetroTunes.Services
         }
     }
 
+    /// <summary>
+    /// The app's one player. A song's link is looked up only when the song is about to play.
+    /// Queue and Index are in play order, also with shuffle on. Changed comes from a background
+    /// thread, so pages must switch to the UI thread.
+    /// </summary>
     public sealed class Player
     {
         public static Player Instance { get; } = new Player();
@@ -46,18 +43,18 @@ namespace MetroTunes.Services
         private readonly object _gate = new object();
         private MediaPlaybackList _list;
 
-        // _queue[i] is the track of _items[i] (MediaPlaybackList.Items order).
+        // _queue[i] is the song of _items[i].
         private List<Track> _queue = new List<Track>();
         private List<MediaPlaybackItem> _items = new List<MediaPlaybackItem>();
-        // Play order: _order[p] = index into _items/_queue for queue position p.
+        // Play order: _order[p] = place in _items/_queue for queue position p.
         private List<int> _order = new List<int>();
         private IReadOnlyList<Track> _snapshot = new List<Track>().AsReadOnly();
         private int _index = -1;                   // position in play order
 
         private int _generation;
-        private MediaPlaybackItem _recordedItem;   // last item written to Recent
-        private int _failStreak;                   // consecutive failed items
-        private bool _listEnded;                   // MediaEnded fired at the end of the list
+        private MediaPlaybackItem _recordedItem;   // last song added to recently played
+        private int _failStreak;                   // songs that failed in a row
+        private bool _listEnded;                   // the list has ended
         private bool _repeat;
 
         public event EventHandler Changed;
@@ -77,7 +74,7 @@ namespace MetroTunes.Services
                 Debug.WriteLine("MediaFailed: " + e.Error + " " + e.ErrorMessage);
                 MetroTunes.ErrorLog.Note("playback: media failed: " + e.Error + " " + e.ErrorMessage + " (0x" + e.ExtendedErrorCode?.HResult.ToString("X8") + ")");
             };
-            // Play from the lock screen or a headset after the connection dropped: open the song again.
+            // Play pressed after the connection was lost: open the song again.
             _mp.CommandManager.PlayReceived += (s, e) =>
             {
                 if (_stalledAt < 0) return;
@@ -87,17 +84,13 @@ namespace MetroTunes.Services
             ForgetSavedAudioDevice();
         }
 
-        /// <summary>The playback session, for buffering and download progress (audio info page).</summary>
+        /// <summary>For buffering and download progress on the audio info page.</summary>
         public MediaPlaybackSession Session => _mp.PlaybackSession;
 
         /// <summary>
-        /// The device the player is set to; null means it follows Windows (headset when connected,
-        /// else the speaker), which is how it always runs now.
-        ///
-        /// 1.0.2 let the user pick a device. On Windows 10 Mobile that broke: with a device set,
-        /// every song failed to open (SourceNotSupportedError 0xC00D2EE7), and setting
-        /// MediaPlayer.AudioDevice back to null killed the app outright. So the player is never
-        /// pointed at a device any more, and a device saved by 1.0.2 is forgotten at start-up.
+        /// The player's audio device. Null means Windows picks it, which is always the case now. Never set
+        /// this on Windows 10 Mobile: every song then fails to open (0xC00D2EE7), and setting it back to
+        /// null crashes the app. A device saved by version 1.0.2 is forgotten on start.
         /// </summary>
         public Windows.Devices.Enumeration.DeviceInformation AudioDevice => _mp.AudioDevice;
 
@@ -144,13 +137,13 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Shuffles the rest of the current list (MediaPlaybackList.ShuffleEnabled). Reset by a new Play.</summary>
+        /// <summary>Shuffles the rest of the list. A new Play turns it off.</summary>
         public bool Shuffle
         {
             get { var l = _list; return l != null && l.ShuffleEnabled; }
             set
             {
-                StopFade();   // before _gate: the tick takes _fxGate, then _gate
+                StopFade();   // before _gate: the timer locks _fxGate first, then _gate
                 lock (_gate)
                 {
                     if (_list == null || _list.ShuffleEnabled == value) return;
@@ -161,7 +154,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Repeats the whole list (MediaPlaybackList.AutoRepeatEnabled). Kept across lists.</summary>
+        /// <summary>Repeats the whole list. Stays on for new lists.</summary>
         public bool Repeat
         {
             get { return _repeat; }
@@ -178,8 +171,8 @@ namespace MetroTunes.Services
 
         public void Seek(TimeSpan t)
         {
-            // CanSeek can still be true while the next item is opening; setting Position then
-            // throws E_FAIL. A failed seek just leaves the song where it is.
+            // CanSeek can be true while the next song is still opening, and seeking then fails. The song
+            // just stays where it is.
             StopFade();
             try
             {
@@ -195,7 +188,7 @@ namespace MetroTunes.Services
 
         public void Play(IList<Track> tracks, int start, bool shuffle) => Play(tracks, start, shuffle, false);
 
-        /// <summary>inOrder: an album or folder played in order, kept gapless (no crossfade).</summary>
+        /// <summary>inOrder: an album or folder, played without gaps or crossfade.</summary>
         public void Play(IList<Track> tracks, int start, bool shuffle, bool inOrder)
         {
             _inOrder = inOrder && !shuffle;
@@ -205,7 +198,7 @@ namespace MetroTunes.Services
             foreach (var t in tracks)
                 if (t != null && !string.IsNullOrEmpty(t.VideoId)) q.Add(t);
             if (q.Count == 0) return;
-            // Remap start to the filtered list by reference; a dropped start track means "from the top".
+            // Find the start song in the filtered list. If it was dropped, start at the top.
             start = startTrack == null ? 0 : q.IndexOf(startTrack);
             if (shuffle)
             {
@@ -221,7 +214,7 @@ namespace MetroTunes.Services
             StartList(q, start);
         }
 
-        /// <summary>Starts the seed at once, then appends its radio queue when it arrives.</summary>
+        /// <summary>Plays the song now and adds its radio when it arrives.</summary>
         public void PlayRadio(Track seed)
         {
             if (seed == null || string.IsNullOrEmpty(seed.VideoId)) return;
@@ -234,7 +227,7 @@ namespace MetroTunes.Services
         private async Task AppendRadioAsync(Track seed, int gen)
         {
             List<Track> radio;
-            // Phone songs radio from the YouTube Music song they matched, when there is one.
+            // Songs on the phone use the YouTube Music song they match.
             var radioId = LocalMusic.IsLocal(seed) ? seed.MatchId : seed.VideoId;
             if (string.IsNullOrEmpty(radioId)) { Raise(); return; }
             try { radio = await Music.RadioAsync(radioId); }
@@ -263,7 +256,7 @@ namespace MetroTunes.Services
                 }
                 RebuildOrder();
                 list = _list;
-                // The seed may already have finished (short track, slow radio reply): carry on.
+                // The song may be over before the radio arrives: go on playing.
                 resume = added > 0 && _index + 1 < _snapshot.Count && PlaybackFinished();
             }
             if (resume)
@@ -329,7 +322,7 @@ namespace MetroTunes.Services
             _mp.Play();
         }
 
-        /// <summary>True when the list ran out (MediaEnded) or the player sits idle at the end of the item.</summary>
+        /// <summary>True when the list has ended or the player waits at the end of the song.</summary>
         private bool PlaybackFinished()
         {
             var ses = _mp.PlaybackSession;
@@ -340,7 +333,7 @@ namespace MetroTunes.Services
             return d > TimeSpan.Zero && ses.Position >= d - TimeSpan.FromSeconds(1);
         }
 
-        /// <summary>Recomputes play order, snapshot and index. Caller holds _gate.</summary>
+        /// <summary>Works out the play order again. Hold _gate when calling.</summary>
         private void RebuildOrder()
         {
             var order = new List<int>(_items.Count);
@@ -351,7 +344,7 @@ namespace MetroTunes.Services
                     int k = _items.IndexOf(it);
                     if (k >= 0) order.Add(k);
                 }
-                // Anything ShuffledItems has not picked up yet goes at the end.
+                // Songs missing from ShuffledItems go at the end.
                 if (order.Count < _items.Count)
                     for (int k = 0; k < _items.Count; k++)
                         if (!order.Contains(k)) order.Add(k);
@@ -367,7 +360,7 @@ namespace MetroTunes.Services
             UpdateIndex();
         }
 
-        /// <summary>Maps the list's current item to a play-order position. Caller holds _gate.</summary>
+        /// <summary>Finds the current song's place in the play order. Hold _gate when calling.</summary>
         private void UpdateIndex()
         {
             if (_list == null) { _index = -1; return; }
@@ -391,7 +384,7 @@ namespace MetroTunes.Services
             Raise();
         }
 
-        /// <summary>Adds the song to recently played, only once its stream actually plays, once per item.</summary>
+        /// <summary>Adds the song to recently played, once, when it really plays.</summary>
         private void RecordPlaying()
         {
             Track now = null;
@@ -410,10 +403,7 @@ namespace MetroTunes.Services
             LiveTile.Show(now);
         }
 
-        /// <summary>
-        /// Starts a new list at q[start]. shuffledOrder (indices into q) brings back a shuffled play
-        /// order instead of making a new one.
-        /// </summary>
+        /// <summary>Starts a new list at q[start]. shuffledOrder brings back an earlier shuffle.</summary>
         private int StartList(List<Track> q, int start, List<int> shuffledOrder = null)
         {
             _radioSeed = null;
@@ -421,7 +411,7 @@ namespace MetroTunes.Services
             var items = new List<MediaPlaybackItem>(q.Count);
             StopFade();
             var list = new MediaPlaybackList { MaxPlayedItemsToKeepOpen = 2, AutoRepeatEnabled = _repeat };
-            // Gapless: open (and for YouTube, resolve) the next song 30 seconds early.
+            // Gapless: open the next song 30 seconds early.
             if (PlaybackSettings.Gapless || PlaybackSettings.CrossfadeSeconds > 0) list.MaxPrefetchTime = TimeSpan.FromSeconds(30);
             foreach (var t in q)
             {
@@ -495,12 +485,12 @@ namespace MetroTunes.Services
             {
                 if (sender.Token.StartsWith(LocalMusic.Prefix, StringComparison.Ordinal))
                 {
-                    // A song on the phone: hand the player the file itself.
+                    // Song on the phone: give the player the file.
                     var path = sender.Token.Substring(LocalMusic.Prefix.Length);
                     args.SetStream(await LocalMusic.OpenAsync(path), LocalMusic.MimeOf(path));
                     return;
                 }
-                if (Instance._stalledAt >= 0) return;   // the list runs on after a stop: don't look those up
+                if (Instance._stalledAt >= 0) return;   // the list goes on after a stop: skip these
                 var uri = await Streams.ResolveAsync(t);
                 if (uri == null) return;
                 if (!_ownStreams) { args.SetUri(uri); return; }
@@ -514,7 +504,7 @@ namespace MetroTunes.Services
             }
             catch (Exception ex)
             {
-                // Left unbound: the item fails and OnItemFailed skips ahead, or stops when it was the network.
+                // No link: the song fails and OnItemFailed skips it, or stops if the network is gone.
                 if (Ui.IsNetwork(ex) || ex is TaskCanceledException || ex is TimeoutException)
                     lock (NoNetwork) NoNetwork.Add(sender.Token);
                 Debug.WriteLine("Stream resolve failed for " + sender.Token + ": " + ex.Message);
@@ -533,7 +523,7 @@ namespace MetroTunes.Services
                 if (sender != _list) return;
                 UpdateIndex();
             }
-            // Gapless: the next song is open already and the player never leaves the playing state.
+            // Gapless: the next song is already open, so the player never stops playing.
             if (args.NewItem != null && args.NewItem.Source.IsOpen
                 && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) RecordPlaying();
             TrackHistory(_mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
@@ -568,7 +558,7 @@ namespace MetroTunes.Services
             {
                 if (!_ownStreams && !Ui.Offline() && IsMediaNetwork(args.Error.ExtendedError))
                 {
-                    // Online, yet the media player can't reach the server: fetch the audio ourselves.
+                    // Online, but the player can't reach the server: download the audio ourselves.
                     _ownStreams = true;
                     MetroTunes.ErrorLog.Note("playback: the media player has no network, streaming through the app");
                     if (Stall(sender, args.Item, true)) Retry(_stalledAt);
@@ -581,15 +571,14 @@ namespace MetroTunes.Services
             int streak = ++_failStreak;
             if (streak >= sender.Items.Count)
             {
-                // Everything failed in a row: stop instead of cycling through the queue.
+                // Every song failed: stop instead of going round the queue.
                 Debug.WriteLine("All queued items failed; stopping.");
                 _mp.Pause();
                 Ui.Toast("couldn't play any of these songs. try another mix.");
                 Raise();
                 return;
             }
-            // Skip only if the list has not already moved past the failed item by itself,
-            // and only if there is something after it in play order.
+            // Skip only if the list hasn't moved on by itself and there is a next song.
             var cur = sender.CurrentItem;
             bool more;
             Track failed = null;
@@ -612,15 +601,14 @@ namespace MetroTunes.Services
 
         // ---------------------------------------------------------------- connection lost
         //
-        // A song that can't open because the network is gone is not a bad song: skipping it would run
-        // through the whole queue in seconds. The player stops on it instead, and play (or next,
-        // previous, a tap in the queue) opens it again. A failed item can't be reopened, so that
-        // builds the list afresh.
+        // Without internet every song fails, and skipping would run through the whole queue. So stop on the
+        // song, and open it again on play, next, previous or a tap in the queue. A failed item can't be
+        // opened again, so the list is made new.
 
         private static readonly HashSet<string> NoNetwork = new HashSet<string>();   // ids whose stream lookup lost the network
         private readonly HashSet<MediaPlaybackItem> _netFailed = new HashSet<MediaPlaybackItem>();
         private volatile int _stalledAt = -1;       // play-order position waiting for the connection, or -1
-        private Track _radioSeed;                   // PlayRadio's song, to fetch its queue again on retry
+        private Track _radioSeed;                   // the radio's first song, to load the radio again later
 
         private static bool LostNetwork(string id, Exception error)
         {
@@ -629,18 +617,20 @@ namespace MetroTunes.Services
             lock (NoNetwork) return id != null && NoNetwork.Contains(id);
         }
 
-        /// <summary>0xC00D2EE0-0xC00D2F8F: the media player's version of the WinINet errors (2EE7: name not resolved).</summary>
+        /// <summary>The player's network errors (0xC00D2EE0-0xC00D2F8F), like server not found.</summary>
         private static bool IsMediaNetwork(Exception error)
         {
             uint h = (uint)(error?.HResult ?? 0);
             return h >= 0xC00D2EE0 && h <= 0xC00D2F8F;
         }
 
-        // Set for the rest of the session once the media player failed to reach a server while the
-        // phone was online: songs then go through HttpAudioStream.
+        // Set when the player can't reach a server although the phone is online. Songs then go through
+        // HttpAudioStream until the app closes.
         private static volatile bool _ownStreams;
 
-        /// <summary>Stops on the item; false if it wasn't its turn yet. quiet: the caller retries at once.</summary>
+        /// <summary>
+        /// Stops on the song. False if it wasn't its turn yet. quiet: it will be tried again right away.
+        /// </summary>
         private bool Stall(MediaPlaybackList list, MediaPlaybackItem item, bool quiet = false)
         {
             lock (_gate)
@@ -649,9 +639,9 @@ namespace MetroTunes.Services
                 _netFailed.Add(item);
                 int p = _order.IndexOf(_items.IndexOf(item));
                 if (p < 0) return false;
-                // The next song, opened early, while this one still plays: let this one finish.
+                // This is the next song, opened early: let the current one finish.
                 if (!ReferenceEquals(list.CurrentItem, item) && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) return false;
-                // Songs just before it that failed the same way were passed over: go back to the first.
+                // Songs just before it failed the same way and were skipped: go back to the first.
                 while (p > 0 && _netFailed.Contains(_items[_order[p - 1]])) p--;
                 _stalledAt = p;
                 _index = p;
@@ -665,7 +655,7 @@ namespace MetroTunes.Services
             return true;
         }
 
-        /// <summary>Opens the queue again at a play-order position after the connection was lost.</summary>
+        /// <summary>Opens the queue again at a position after the connection was lost.</summary>
         private void Retry(int position)
         {
             List<Track> q;
@@ -680,19 +670,16 @@ namespace MetroTunes.Services
                 if (_list != null && _list.ShuffleEnabled) shuffled = new List<int>(_order);
                 seed = _radioSeed;
             }
-            // Only the song itself is there: its radio never arrived either.
+            // Only the song is there, its radio never arrived.
             if (seed != null && q.Count == 1) PlayRadio(seed);
             else StartList(q, start, shuffled);
         }
 
         // ---------------------------------------------------------------- sleep timer, crossfade
         //
-        // One 100 ms tick drives both. Volume is _sleepGain x the crossfade gain of each player.
-        //
-        // Crossfade: Windows plays one item at a time, so near the end of a song a second player
-        // (_b, no media controls) opens the next song and fades in while this one fades out. When
-        // the list itself reaches that song, it is moved to _b's position and _b is let go, so the
-        // queue, media controls and everything else keep running on _mp alone.
+        // One timer (100 ms) runs both. Volume is _sleepGain x the crossfade volume. Windows plays one song
+        // at a time, so for a crossfade a second player (_b) starts the next song and fades in while this
+        // one fades out. Then the main player (_mp) takes over at the same position.
 
         private readonly object _fxGate = new object();
         private Windows.System.Threading.ThreadPoolTimer _tick;
@@ -709,11 +696,11 @@ namespace MetroTunes.Services
 
         /// <summary>When the sleep timer stops the music (UTC), or null.</summary>
         public DateTime? SleepAt { get; private set; }
-        /// <summary>The sleep timer stops the music at the end of the song playing now.</summary>
+        /// <summary>The sleep timer stops at the end of this song.</summary>
         public bool SleepEndOfSong { get; private set; }
         public bool SleepSet => SleepAt.HasValue || SleepEndOfSong;
 
-        /// <summary>Time until the sleep timer stops the music, or null when it is off.</summary>
+        /// <summary>Time left on the sleep timer, or null when it is off.</summary>
         public TimeSpan? SleepLeft
         {
             get
@@ -724,7 +711,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Stops the music after a time, at the end of the song (endOfSong), or never (both off).</summary>
+        /// <summary>Stops the music after a time, or at the end of the song. Neither: timer off.</summary>
         public void SetSleep(TimeSpan? after, bool endOfSong)
         {
             lock (_fxGate)
@@ -768,7 +755,7 @@ namespace MetroTunes.Services
             if (raise) Raise();
         }
 
-        /// <summary>Fades the last 10 seconds, then pauses. True when it stopped the music.</summary>
+        /// <summary>Fades out for 10 seconds, then pauses. True when it stopped the music.</summary>
         private bool SleepTick()
         {
             if (!SleepSet) return false;
@@ -811,7 +798,7 @@ namespace MetroTunes.Services
                     if (left > TimeSpan.FromSeconds(cf + 4) || left < TimeSpan.FromSeconds(1)) return;
                     var next = NextTrack();
                     if (next == null) return;
-                    // open the next song in the second player, silent and paused, a few seconds early
+                    // open the next song in the second player, silent and paused
                     _b = new MediaPlayer { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media, Volume = 0 };
                     _b.CommandManager.IsEnabled = false;
                     _bReady = false;
@@ -842,7 +829,7 @@ namespace MetroTunes.Services
                     _gainB = f;
                     if (!ReferenceEquals(cur, _fadeFrom))
                     {
-                        // the list moved on to the song _b is playing: line _mp up with _b, silently
+                        // the list reached the song _b is playing: move _mp to the same position, silently
                         _gainA = 0;
                         _gainB = 1;
                         _fx = Fx.Handoff;
@@ -868,7 +855,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>The song after this one in play order (the first one again with repeat on).</summary>
+        /// <summary>The next song in play order. With repeat on, the first follows the last.</summary>
         private Track NextTrack()
         {
             lock (_gate)
@@ -878,7 +865,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Stops a crossfade in progress: the second player goes, this one plays at full volume.</summary>
+        /// <summary>Stops a crossfade: drops the second player and sets full volume.</summary>
         private void CancelFade()
         {
             var b = _b;
@@ -908,7 +895,7 @@ namespace MetroTunes.Services
             catch (Exception) { }
         }
 
-        /// <summary>With crossfade on, next and previous fade out quickly and back in instead of cutting.</summary>
+        /// <summary>With crossfade on, next and previous fade quickly instead of cutting.</summary>
         private async void SkipFaded(Action move)
         {
             StopFade();

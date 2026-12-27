@@ -10,18 +10,18 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>Navigation parameter for CollectionPage when the source is the signed-in library.</summary>
+    /// <summary>What to open when the list comes from the signed-in library.</summary>
     public sealed class CollectionArgs
     {
         public Item Item;
-        /// <summary>True: load through Google (Data API). False: anonymous YouTube Music.</summary>
+        /// <summary>True: load from the user's Google account. False: from YouTube Music.</summary>
         public bool FromLibrary;
     }
 
     /// <summary>Album or playlist. Parameter: Item, or CollectionArgs.</summary>
     public sealed partial class CollectionPage : Page
     {
-        /// <summary>Item.Id for the signed-in user's liked songs (with FromLibrary = true).</summary>
+        /// <summary>Item.Id for the user's liked songs (with FromLibrary = true).</summary>
         public const string LikedId = "LL";
 
         private CollectionArgs _args;
@@ -83,7 +83,7 @@ namespace MetroTunes
                 if (!string.IsNullOrEmpty(_collection.ThumbUrl)) Art.Source = Ui.Bitmap(_collection.ThumbUrl, 400);
                 else if (_collection.Tracks.Count > 0 && Art.Source == null) Art.Source = Ui.Bitmap(_collection.Tracks[0].ThumbUrl, 400);
 
-                // Album tracks often come without art; fall back to the album's so the player shows it.
+                // Album songs often have no cover: use the album's.
                 foreach (var t in _collection.Tracks)
                 {
                     if (string.IsNullOrEmpty(t.ThumbUrl)) t.ThumbUrl = _collection.ThumbUrl ?? item.ThumbUrl;
@@ -92,7 +92,7 @@ namespace MetroTunes
 
                 TrackList.ItemsSource = _collection.Tracks;
 
-                // Contributing artists: distinct artists of the tracks that have an artist page.
+                // All the artists on it that have a page.
                 var artists = new List<Item>();
                 var seen = new HashSet<string>();
                 foreach (var t in _collection.Tracks)

@@ -12,22 +12,22 @@ using Windows.UI.Xaml.Media.Imaging;
 namespace MetroTunes
 {
     /// <summary>
-    /// The account section of the settings page: Google device-flow sign-in, OAuth client entry,
-    /// sign-out. The page calls Open when it is shown and Close when it is left.
+    /// Account part of settings: sign in, sign out and own Google client. The page calls Open when shown
+    /// and Close when left.
     /// </summary>
     public sealed partial class AccountView : UserControl
     {
         private CancellationTokenSource _cts;
         private bool _editingClient;
 
-        private bool _goBack;   // opened by a "sign in" link elsewhere: return there when done
+        private bool _goBack;   // opened from a "sign in" link: go back there when done
 
         public AccountView()
         {
             InitializeComponent();
         }
 
-        /// <summary>signIn: start signing in at once, and go back to the page before when it is done.</summary>
+        /// <summary>signIn: start signing in now, and go back when done.</summary>
         public void Open(bool signIn)
         {
             Refresh();
@@ -62,13 +62,13 @@ namespace MetroTunes
             SignedOutPanel.Visibility = Ui.Show(!showClient && !signedIn && _cts == null);
             CodePanel.Visibility = Ui.Show(!showClient && _cts != null);
             SignedInPanel.Visibility = Ui.Show(!showClient && signedIn && _cts == null);
-            // With a built-in client there is nothing to change, unless an own client is in use.
+            // With the built-in client there is nothing to change.
             ChangeClientOut.Visibility = ChangeClientIn.Visibility =
                 Ui.Show(configured && (!Google.HasBuiltInClient || Google.HasCustomClient));
 
             if (showClient)
             {
-                // Only what the user typed in; the built-in client is never shown.
+                // Only what the user typed in. The built-in client is never shown.
                 bool custom = Google.HasCustomClient;
                 ClientIdBox.Text = custom ? SafeGet(() => Google.ClientId) : "";
                 ClientSecretBox.Password = custom ? SafeGet(() => Google.ClientSecret) : "";
@@ -90,7 +90,7 @@ namespace MetroTunes
         {
             var id = (ClientIdBox.Text ?? "").Trim();
             var secret = (ClientSecretBox.Password ?? "").Trim();
-            // Both empty goes back to the built-in client, when there is one.
+            // Both empty: use the built-in client again, if there is one.
             bool useBuiltIn = id.Length == 0 && secret.Length == 0 && Google.HasBuiltInClient;
             if (!useBuiltIn && (id.Length == 0 || secret.Length == 0))
             {
@@ -100,7 +100,7 @@ namespace MetroTunes
             ShowError(null);
             try
             {
-                // Tokens belong to a client: switching clients signs out of the old one.
+                // A sign-in belongs to one client, so changing it signs out.
                 if (Google.SignedIn && id != SafeGet(() => Google.ClientId))
                 {
                     Busy.Visibility = Visibility.Visible;
@@ -120,7 +120,7 @@ namespace MetroTunes
                 Busy.Visibility = Visibility.Collapsed;
             }
             Refresh();
-            // The client was all that was missing: carry on with the sign-in.
+            // Only the client was missing: go on signing in.
             if (SignedOutPanel.Visibility == Visibility.Visible && SafeConfigured()) StartSignIn();
         }
 
@@ -143,7 +143,7 @@ namespace MetroTunes
             Refresh();
         }
 
-        /// <summary>Straight to the QR code; a build without a client asks for the user's own first.</summary>
+        /// <summary>Shows the QR code. Without a client, asks for the user's own first.</summary>
         private void SignIn_Click(object sender, RoutedEventArgs e)
         {
             if (SafeConfigured()) { StartSignIn(); return; }
@@ -152,7 +152,7 @@ namespace MetroTunes
             Refresh();
         }
 
-        /// <summary>Gets a device code, shows it with the QR code, and waits for the user to approve.</summary>
+        /// <summary>Gets a code, shows it and waits for the user to approve.</summary>
         private async void StartSignIn()
         {
             if (_cts != null) return;
@@ -181,7 +181,7 @@ namespace MetroTunes
             }
             catch (OperationCanceledException)
             {
-                // Our own cancel (navigated away / cancel button) needs nothing; any other is a timeout.
+                // If we cancelled, do nothing. Else it took too long.
                 if (!cts.IsCancellationRequested)
                 {
                     if (_cts == cts) _cts = null;
@@ -208,10 +208,7 @@ namespace MetroTunes
             }
         }
 
-        /// <summary>
-        /// Draws text as a QR code (black on white, 4-module quiet zone) at whole raw pixels per
-        /// module, so it stays sharp for a camera. Hidden if the text can't be encoded.
-        /// </summary>
+        /// <summary>Draws a QR code in whole pixels, so cameras can read it. Hidden if it can't be made.</summary>
         private void ShowQr(string text)
         {
             try

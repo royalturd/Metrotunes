@@ -43,15 +43,15 @@ namespace MetroTunes
             InitializeComponent();
             _timer.Tick += (s, e) => UpdateTime();
             _flipTimer.Tick += (s, e) => FlipNextTile();
-            // This page is kept alive (NavigationCacheMode), so it lets go of its art whenever the app
-            // goes to the background, even from another page, and takes it back when shown again.
+            // This page is never closed, so drop its pictures when the app goes to the background and load
+            // them again later.
             Application.Current.EnteredBackground += (s, e) => { var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, ReleaseArt); };
             Application.Current.LeavingBackground += (s, e) => { var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, () => { if (_active) RestoreArt(); }); };
         }
 
         private readonly Dictionary<ItemsControl, object> _parked = new Dictionary<ItemsControl, object>();
 
-        /// <summary>Drops every decoded picture on this page: tiles, backdrop and the lists of art.</summary>
+        /// <summary>Drops every picture on this page.</summary>
         private void ReleaseArt()
         {
             NowArt.Source = null;
@@ -72,7 +72,7 @@ namespace MetroTunes
         {
             foreach (var p in _parked) p.Key.ItemsSource = p.Value;
             _parked.Clear();
-            UpdatePlayer();          // _shownId was cleared: art and backdrop load again
+            UpdatePlayer();          // _shownId was cleared: load the pictures again
             LoadRecentTiles();
         }
 
@@ -80,11 +80,10 @@ namespace MetroTunes
         {
             base.OnNavigatedTo(e);
             _active = true;
-            // NavigationCacheMode=Required keeps this instance alive, so every subscription made
-            // here is undone in OnNavigatedFrom.
+            // This page is never closed, so OnNavigatedFrom must undo everything added here.
             Player.Instance.Changed += OnPlayerChanged;
             Window.Current.VisibilityChanged += OnWindowVisibilityChanged;
-            _shownId = null; // also re-applies the backdrop if blur was toggled elsewhere
+            _shownId = null; // also updates the background if blur was changed
             if (_parked.Count > 0) { foreach (var p in _parked) p.Key.ItemsSource = p.Value; _parked.Clear(); }
             if (Welcome.Needed) ShowWelcome(true);
             UpdatePlayer();
@@ -120,7 +119,7 @@ namespace MetroTunes
 
         private void Hub_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (LibraryPivot == null) return;   // can fire while the page is still being built
+            if (LibraryPivot == null) return;   // can run before the page is ready
             UpdateTimer();
             if (Hub.SelectedIndex == MixesIndex && _home == null && !_mixesLoading) StartMixes();
             if (Hub.SelectedIndex == MyMusicIndex) EnsureLibrary();
@@ -153,7 +152,7 @@ namespace MetroTunes
                 LoadRecentTiles();
             }
 
-            // While a song plays the top bar shows (TopBar.IsHome) and the big title gives way to it.
+            // While a song plays, the top bar replaces the big title.
             if (_titleTemplate == null) _titleTemplate = Hub.TitleTemplate;
             var title = has ? (DataTemplate)Resources["NoTitle"] : _titleTemplate;
             if (Hub.TitleTemplate != title) Hub.TitleTemplate = title;
@@ -170,10 +169,7 @@ namespace MetroTunes
             UpdateTimer();
         }
 
-        /// <summary>
-        /// Tile counter: minutes (or h:mm) and seconds in two blocks, sized by length like the
-        /// WP8 mini player (124 / 94 / 68 px, x0.75).
-        /// </summary>
+        /// <summary>Play time on the tile. Longer times get smaller text.</summary>
         private void UpdateTime()
         {
             if (Player.Instance.Current == null) return;
@@ -206,7 +202,7 @@ namespace MetroTunes
         }
 
 
-        /// <summary>"play me": a radio from a liked song, else a recent track, else the first home song.</summary>
+        /// <summary>"play me": a radio from a liked song, else a recent song, else the first song on home.</summary>
         private async void PlayMe_Click(object sender, RoutedEventArgs e)
         {
             if (_playMeBusy) return;
@@ -230,7 +226,7 @@ namespace MetroTunes
                 }
                 if (seed == null)
                 {
-                    // Right after start-up the mixes may still be on their way: wait for them.
+                    // Right after start the mixes may still be loading: wait.
                     while (_home == null && _mixesLoading) await Task.Delay(100);
                     if (_home == null) await LoadMixesAsync();
                     seed = FirstHomeSong();
@@ -299,9 +295,8 @@ namespace MetroTunes
         // ---------------------------------------------------------------- live tiles
 
         /// <summary>
-        /// Live tiles, as on the WP Start screen: every 4 s one tile with art flips over to show the
-        /// song's name, and flips back to its art on its next turn. Only while the "play" hub item
-        /// is on screen; leaving it flips every tile back to its art at once.
+        /// Live tiles: every 4 seconds one tile turns to show the song's name, and later turns back. Only
+        /// while "play" is on screen.
         /// </summary>
         private void FlipNextTile()
         {
@@ -366,7 +361,7 @@ namespace MetroTunes
             b.Tag = t;
             art.Source = t == null ? null : Ui.Bitmap(t.ThumbUrl, 150);
             name.Text = t == null ? "" : Ui.Lower(t.Title);
-            // MixRadio's recent tile: art only; the name shows only when there is no art.
+            // Shows the name only when there is no cover.
             band.Visibility = Ui.Show(t != null && Ui.Img(t.ThumbUrl) == null);
         }
 
@@ -390,11 +385,11 @@ namespace MetroTunes
 
         private void StartMixes() { var ignored = LoadMixesAsync(); }
 
-        private bool _fromCache;        // the mixes on screen are the saved ones, not yet refreshed
+        private bool _fromCache;        // the mixes on screen are the saved ones
 
         /// <summary>
-        /// Shows the mixes saved last time at once (first load only), then fetches fresh ones and
-        /// swaps them in. If the refresh fails while saved mixes are up, they stay and a toast says so.
+        /// Shows the saved mixes first, then loads new ones. If that fails, the saved ones stay and a
+        /// message says so.
         /// </summary>
         private async Task LoadMixesAsync()
         {
@@ -510,7 +505,7 @@ namespace MetroTunes
                 var lists = await listsTask ?? new List<Item>();
                 _liked = liked;
 
-                // Distinct artists and albums derived from the liked songs.
+                // Each artist and album from the liked songs, once.
                 var artists = new List<Item>();
                 var albums = new List<Item>();
                 var seenArtists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -576,7 +571,7 @@ namespace MetroTunes
 
         private void SignIn_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SettingsPage), SettingsPage.SignIn);
 
-        /// <summary>No help pages of our own: open the project page.</summary>
+        /// <summary>Help opens the project's page.</summary>
         private async void Help_Click(object sender, RoutedEventArgs e)
         {
             try { await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/royalturd/Metrotunes")); }
@@ -643,7 +638,7 @@ namespace MetroTunes
             if (!string.IsNullOrWhiteSpace(_query)) RunSearch(_query);
         }
 
-        /// <summary>"music" = songs, albums and artists; "mixes" = playlists.</summary>
+        /// <summary>"music" = songs, albums and artists. "mixes" = playlists.</summary>
         private async void RunSearch(string q)
         {
             if (string.IsNullOrWhiteSpace(q)) return;

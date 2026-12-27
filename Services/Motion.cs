@@ -6,23 +6,14 @@ using Windows.UI.Xaml.Media.Animation;
 namespace MetroTunes
 {
     /// <summary>
-    /// Windows Phone (Metro) motion used across the app, besides the page turnstiles in Nav.
-    ///
-    /// Everything here animates only RenderTransform, Projection and Opacity, which XAML runs as
-    /// independent animations on the compositor thread: they stay at 60 fps even while the UI
-    /// thread is busy parsing a reply or decoding art. Nothing animates size or layout.
-    ///
-    /// Timings follow WP8: things leave fast with an ease-in (0.2-0.25 s) and arrive with a long
-    /// exponential ease-out (0.35-0.45 s, exponent 6), so motion "settles" rather than stops.
+    /// Windows Phone style animations. They only move, turn and fade things, never resize them, so they
+    /// stay smooth while the app is busy. Things leave fast and arrive slowly.
     /// </summary>
     public static class Motion
     {
         private const double OutSecs = 0.2, InSecs = 0.42;
 
-        /// <summary>
-        /// Rise in: the element slides up 40 px and fades in after <paramref name="delay"/> seconds.
-        /// Used for the continuum landing on now playing (art first, then the title).
-        /// </summary>
+        /// <summary>Slides an element up and fades it in. delay: seconds to wait.</summary>
         public static void RiseIn(UIElement el, double delay)
         {
             if (el == null) return;
@@ -35,10 +26,8 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// Swap: the element slides out sideways and fades, <paramref name="midpoint"/> changes its
-        /// content, then it slides back in from the other side. dir 1 = to the next item (out to
-        /// the left), -1 = to the previous one. Each element runs its own swap; a newer swap on the
-        /// same element replaces an unfinished one and its midpoint never runs.
+        /// Slides an element out, changes it in midpoint, and slides it in from the other side. dir: 1 =
+        /// next, -1 = previous. A newer swap replaces an unfinished one, and the old midpoint never runs.
         /// </summary>
         public static void Swap(UIElement el, int dir, double delay, Action midpoint)
         {
@@ -72,10 +61,7 @@ namespace MetroTunes
             outSb.Begin();
         }
 
-        /// <summary>
-        /// Live tile flip: the tile turns about its horizontal axis, <paramref name="midpoint"/>
-        /// swaps the face while it is edge-on, and it turns back down.
-        /// </summary>
+        /// <summary>Turns a tile around. midpoint changes what it shows halfway.</summary>
         public static void Flip(UIElement el, Action midpoint)
         {
             if (el == null) { midpoint?.Invoke(); return; }
@@ -99,10 +85,7 @@ namespace MetroTunes
             up.Begin();
         }
 
-        /// <summary>
-        /// Continuum exit: the tapped element drops down and to the right while it fades, as the
-        /// rest of the page fades away. Calls <paramref name="done"/> when it has gone.
-        /// </summary>
+        /// <summary>The tapped element drops away and fades. Calls done at the end.</summary>
         public static void FlyOut(UIElement el, Action done)
         {
             if (el == null) { done(); return; }
@@ -113,7 +96,7 @@ namespace MetroTunes
             sb.Children.Add(Key(el, "Opacity", 1, 0, 0.05, 0.2, EasingMode.EaseIn));
             sb.Completed += (s, e) =>
             {
-                // Hold the end state as local values, so Restore can put it back later.
+                // Keep the end position, so Restore can undo it later.
                 sb.Stop();
                 el.Opacity = 0;
                 t.X = 36;
@@ -123,7 +106,7 @@ namespace MetroTunes
             sb.Begin();
         }
 
-        /// <summary>Puts an element moved by FlyOut back where it was.</summary>
+        /// <summary>Puts back an element that FlyOut moved.</summary>
         public static void Restore(UIElement el)
         {
             if (el == null) return;
@@ -132,7 +115,7 @@ namespace MetroTunes
             if (t != null) { t.X = 0; t.Y = 0; }
         }
 
-        /// <summary>Fades an element to <paramref name="to"/> opacity (independent animation).</summary>
+        /// <summary>Fades an element to the given opacity.</summary>
         public static Storyboard Fade(UIElement el, double from, double to, double secs, Action done = null)
         {
             var sb = new Storyboard();
@@ -142,10 +125,7 @@ namespace MetroTunes
             return sb;
         }
 
-        /// <summary>
-        /// Slides a bottom sheet down out of view, then calls <paramref name="done"/> (which
-        /// closes its popup). The sheet came up with a PaneThemeTransition.
-        /// </summary>
+        /// <summary>Slides a bottom list out of view, then calls done.</summary>
         public static void SheetDown(UIElement sheet, UIElement dim, Action done)
         {
             var t = Translate(sheet);
@@ -182,7 +162,7 @@ namespace MetroTunes
             return a;
         }
 
-        // A per-element counter so an older animation's callbacks do nothing once a newer one started.
+        // Counts animations per element, so an old one does nothing once a newer one started.
         private static readonly DependencyProperty GenProperty =
             DependencyProperty.RegisterAttached("MotionGen", typeof(int), typeof(Motion), new PropertyMetadata(0));
 

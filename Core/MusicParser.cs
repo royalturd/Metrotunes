@@ -5,14 +5,12 @@ using Windows.Data.Json;
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// Pure functions that turn YouTube Music (WEB_REMIX) InnerTube replies into models.
-    /// Paths follow ytmusicapi (MIT) and were checked against saved replies in tests/fixtures
-    /// (see tests/check_paths.py). Every function is defensive: a missing key skips the item,
-    /// nothing throws on unexpected shapes.
+    /// Turns YouTube Music's replies into our own objects. Follows ytmusicapi (MIT), checked with saved
+    /// replies in tests/fixtures. Missing data skips the item and never throws.
     /// </summary>
     public static class MusicParser
     {
-        private const string ThumbSuffix = "=w544-h544-l90-rj";   // "-rj": force JPEG (no WebP on W10M)
+        private const string ThumbSuffix = "=w544-h544-l90-rj";   // "-rj" asks for JPEG: Windows 10 Mobile can't show WebP
 
         private static readonly string[] TypeWords =
         {
@@ -33,7 +31,7 @@ namespace MetroTunes.Core
             return true;
         }
 
-        /// <summary>"3:45" -> 225, "1:02:03" -> 3723; 0 when not a duration.</summary>
+        /// <summary>"3:45" -> 225, "1:02:03" -> 3723. 0 when it isn't a length.</summary>
         public static int ParseDuration(string s)
         {
             if (string.IsNullOrEmpty(s)) return 0;
@@ -55,7 +53,7 @@ namespace MetroTunes.Core
             return total;
         }
 
-        /// <summary>Largest thumbnail of a {url,width,height} array, normalised.</summary>
+        /// <summary>The largest thumbnail in a list.</summary>
         public static string BestThumb(JsonArray thumbs)
         {
             if (thumbs == null) return null;
@@ -72,8 +70,8 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// googleusercontent / ggpht art: replaces a trailing "=w120-h120-..." or "=s192" size
-        /// suffix with "=w544-h544-l90-rj". Other hosts (i.ytimg.com) are returned unchanged.
+        /// Asks Google's picture servers for a 544 px picture by changing the end of the link. Other links
+        /// stay the same.
         /// </summary>
         public static string NormalizeThumb(string url)
         {
@@ -109,7 +107,7 @@ namespace MetroTunes.Core
         private static bool StartsWith(string s, string prefix) =>
             s != null && s.StartsWith(prefix, StringComparison.Ordinal);
 
-        /// <summary>Maps a browseEndpoint to Album/Artist/Playlist. False for podcasts, episodes, etc.</summary>
+        /// <summary>Tells if a link is an album, artist or playlist. False for podcasts and others.</summary>
         private static bool KindFromBrowse(IJsonValue be, out ItemKind kind, out string id)
         {
             kind = ItemKind.Song;
@@ -157,10 +155,9 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Reads "Artist * Album * 3:45"-style runs into a track (port of ytmusicapi
-        /// parse_song_runs). Linked runs are artists/albums by page type; unlinked runs are
-        /// durations, years, view counts, a leading type word ("Song"), or (if allowed) an
-        /// artist without an id.
+        /// Reads "Artist * Album * 3:45" into a song, like ytmusicapi's parse_song_runs. Linked parts are
+        /// artists or albums. The others are the length, year, views, a word like "Song", or an artist
+        /// without a page.
         /// </summary>
         private static void ReadMeta(JsonArray runs, Track t, List<string> artists, bool allowPlainArtist)
         {
@@ -197,7 +194,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>First argument that is neither null nor empty, else null.</summary>
+        /// <summary>The first text that isn't empty, else null.</summary>
         private static string FirstNonEmpty(params string[] xs)
         {
             foreach (var x in xs) if (!string.IsNullOrEmpty(x)) return x;
@@ -228,7 +225,7 @@ namespace MetroTunes.Core
         private static JsonObject FlexText(JsonArray flex, int i) =>
             flex.Obj(i, "musicResponsiveListItemFlexColumnRenderer", "text");
 
-        /// <summary>musicResponsiveListItemRenderer -> Track; null when there is no playable video id.</summary>
+        /// <summary>A list row as a song. Null when it can't be played.</summary>
         public static Track ParseTrack(JsonObject r)
         {
             if (r == null) return null;
@@ -255,7 +252,7 @@ namespace MetroTunes.Core
             return t;
         }
 
-        /// <summary>musicResponsiveListItemRenderer -> Item (song, album, artist, playlist); null otherwise.</summary>
+        /// <summary>A list row as a song, album, artist or playlist. Null for anything else.</summary>
         public static Item ParseListItem(JsonObject r)
         {
             if (r == null) return null;
@@ -276,14 +273,14 @@ namespace MetroTunes.Core
                     ThumbUrl = BestThumb(r.Arr("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
                 };
             }
-            // Podcast episodes link their title to a non-music page; skip them.
+            // Skip podcast episodes: their title links to a page that isn't music.
             var titleBrowse = FlexText(flex, 0).At("runs", 0, "navigationEndpoint", "browseEndpoint");
             if (titleBrowse != null) return null;
             var t = ParseTrack(r);
             return t == null ? null : SongItem(t, sub);
         }
 
-        /// <summary>musicTwoRowItemRenderer (carousel tile) -> Item; null when unsupported.</summary>
+        /// <summary>A tile in a row as an Item. Null when not supported.</summary>
         public static Item ParseTwoRow(JsonObject r)
         {
             if (r == null) return null;
@@ -313,7 +310,7 @@ namespace MetroTunes.Core
             return null;
         }
 
-        /// <summary>musicCardShelfRenderer (search "top result") -> Item.</summary>
+        /// <summary>The "top result" of a search as an Item.</summary>
         public static Item ParseCard(JsonObject c)
         {
             if (c == null) return null;
@@ -339,7 +336,7 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- shelves
 
-        /// <summary>musicCarouselShelfRenderer / musicImmersiveCarouselShelfRenderer -> Shelf.</summary>
+        /// <summary>A row of tiles as a Shelf.</summary>
         public static Shelf ParseCarousel(JsonObject c)
         {
             if (c == null) return null;
@@ -358,7 +355,7 @@ namespace MetroTunes.Core
             return shelf;
         }
 
-        /// <summary>Carousels, list shelves and grids in a sectionListRenderer.contents array.</summary>
+        /// <summary>All the rows, lists and grids on a page.</summary>
         public static List<Shelf> ParseSections(JsonArray contents) => ParseSections(Objects(contents));
 
         private static List<Shelf> ParseSections(IEnumerable<JsonObject> sections)
@@ -401,7 +398,7 @@ namespace MetroTunes.Core
         private static string NextContinuation(IJsonValue sectionList) =>
             sectionList.Str("continuations", 0, "nextContinuationData", "continuation");
 
-        /// <summary>browse FEmusic_home (or FEmusic_charts) reply -> shelves + next continuation token.</summary>
+        /// <summary>Home or charts reply: its rows, and the token for more.</summary>
         public static List<Shelf> ParseHome(JsonObject reply, out string continuation)
         {
             var sl = reply.At("contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer");
@@ -409,7 +406,7 @@ namespace MetroTunes.Core
             return ParseSections(sl.Arr("contents"));
         }
 
-        /// <summary>browse ?ctoken=..&amp;type=next reply -> more shelves.</summary>
+        /// <summary>Reply with more rows.</summary>
         public static List<Shelf> ParseHomeContinuation(JsonObject reply, out string continuation)
         {
             var sl = reply.At("continuationContents", "sectionListContinuation");
@@ -419,7 +416,7 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- search
 
-        /// <summary>search reply (any filter) -> items in display order, top result first.</summary>
+        /// <summary>Search reply: results in order, top result first.</summary>
         public static List<Item> ParseSearch(JsonObject reply)
         {
             var items = new List<Item>();
@@ -443,7 +440,7 @@ namespace MetroTunes.Core
                     foreach (var o in Objects(card.Arr("contents")))
                     {
                         var it = ParseListItem(o.Obj("musicResponsiveListItemRenderer"));
-                        // Songs under an artist top result omit the artist: take it from the card.
+                        // Songs under a top artist don't name the artist: use the top result's.
                         if (it != null && it.Track != null && string.IsNullOrEmpty(it.Track.Artist) &&
                             top != null && top.Kind == ItemKind.Artist)
                         {
@@ -470,7 +467,7 @@ namespace MetroTunes.Core
             return items;
         }
 
-        /// <summary>music/get_search_suggestions reply -> query strings.</summary>
+        /// <summary>Search suggestions as texts.</summary>
         public static List<string> ParseSuggestions(JsonObject reply)
         {
             var list = new List<string>();
@@ -512,10 +509,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>
-        /// Album or playlist browse reply -> Collection. continuation is a token for
-        /// browse {"continuation": token} (more playlist tracks), or null.
-        /// </summary>
+        /// <summary>Album or playlist reply. continuation gets more songs, or is null.</summary>
         public static Collection ParseCollection(JsonObject reply, string id, out string continuation)
         {
             continuation = null;
@@ -541,7 +535,7 @@ namespace MetroTunes.Core
                 if (col.ThumbUrl == null)
                     col.ThumbUrl = BestThumb(header.Arr("thumbnail", "croppedSquareThumbnailRenderer", "thumbnail", "thumbnails"));
 
-                // Owner: album artist (strapline), playlist author (facepile), or links in the subtitle.
+                // Owner: the album's artist, the playlist's author, or a link in the subtitle.
                 ReadMeta(header.Arr("straplineTextOne", "runs"), headerTrack, headerArtists, true);
                 string owner = FirstNonEmpty(Join(headerArtists), header.Str("facepile", "avatarStackViewModel", "text", "content"));
                 if (headerArtists.Count == 0)
@@ -557,7 +551,7 @@ namespace MetroTunes.Core
                 col.Subtitle = FirstNonEmpty(sub, owner);
             }
 
-            // Track shelf: new layout keeps it in secondaryContents; old one in tab 0.
+            // Songs: the new layout has them in secondaryContents, the old one in tab 0.
             JsonObject shelf = null;
             foreach (var s in Objects(two.Arr("secondaryContents", "sectionListRenderer", "contents")))
             {
@@ -572,8 +566,8 @@ namespace MetroTunes.Core
                 }
             if (shelf != null)
             {
-                // 2025+ replies end the list with a continuationItemRenderer; the old
-                // shelf-level "continuations" (ctoken) style is not followed.
+                // Since 2025 the token for more songs is the last list item. The older way is not
+                // supported.
                 AddTracks(shelf.Arr("contents"), col.Tracks, ref continuation);
             }
 
@@ -583,7 +577,7 @@ namespace MetroTunes.Core
             return col;
         }
 
-        /// <summary>Album tracks often lack per-track artist/art; fill them from the header.</summary>
+        /// <summary>Album songs often have no artist or cover: use the album's.</summary>
         public static void FillFromHeader(List<Track> tracks, string artist, string artistId, string album, string albumId, string thumb)
         {
             foreach (var t in tracks)
@@ -594,7 +588,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>browse {"continuation": token} reply -> more playlist tracks + next token.</summary>
+        /// <summary>More playlist songs, and the token for the next ones.</summary>
         public static List<Track> ParseTrackContinuation(JsonObject reply, out string continuation)
         {
             continuation = null;
@@ -608,7 +602,7 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- artist
 
-        /// <summary>Artist browse reply -> ArtistInfo (top songs + carousels).</summary>
+        /// <summary>Artist page reply: top songs and the other rows.</summary>
         public static ArtistInfo ParseArtist(JsonObject reply, string id)
         {
             var info = new ArtistInfo { Id = id };
@@ -645,7 +639,7 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- radio / watch playlist
 
-        /// <summary>playlistPanelVideoRenderer -> Track.</summary>
+        /// <summary>A radio song as a Track.</summary>
         public static Track ParsePanelVideo(JsonObject r)
         {
             if (r == null) return null;
@@ -662,7 +656,7 @@ namespace MetroTunes.Core
             return t;
         }
 
-        /// <summary>next reply (radio "RDAMVM"+id) -> tracks, deduplicated by video id.</summary>
+        /// <summary>Radio reply: its songs, each one once.</summary>
         public static List<Track> ParseWatchPlaylist(JsonObject reply)
         {
             var items = reply.Arr("contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",

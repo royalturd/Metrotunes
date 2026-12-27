@@ -11,8 +11,8 @@ using Windows.UI.Xaml.Navigation;
 namespace MetroTunes
 {
     /// <summary>
-    /// Artist drilldown. Parameter: Item (Kind = Artist, Id = browseId).
-    /// Pivot: about, top songs, albums, singles, similar artists (+ any other shelf at the end).
+    /// Artist page: about, top songs, albums, singles, similar artists. Parameter: Item with the artist's
+    /// id.
     /// </summary>
     public sealed partial class ArtistPage : Page
     {
@@ -61,7 +61,7 @@ namespace MetroTunes
                 RadioButton.IsEnabled = hasSongs;
                 ShuffleButton.IsEnabled = hasSongs;
 
-                // Shelves mapped by title into the fixed order; others follow.
+                // Known rows go in a fixed order. Others follow.
                 while (Hub.Items.Count > FixedItems) Hub.Items.RemoveAt(Hub.Items.Count - 1);
                 Shelf albums = null, singles = null, similar = null;
                 var others = new List<Shelf>();
@@ -141,7 +141,7 @@ namespace MetroTunes
             if (i >= 0) Player.Instance.Play(_info.TopSongs, i);
         }
 
-        /// <summary>"start radio": radio seeded from the artist's top song.</summary>
+        /// <summary>"start radio": plays a radio from the artist's top song.</summary>
         private void Radio_Click(object sender, RoutedEventArgs e)
         {
             if (_info != null && _info.TopSongs.Count > 0) Player.Instance.PlayRadio(_info.TopSongs[0]);

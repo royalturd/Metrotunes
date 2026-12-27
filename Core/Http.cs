@@ -9,7 +9,7 @@ using Windows.Web.Http.Filters;
 
 namespace MetroTunes.Core
 {
-    /// <summary>Shared HTTP helpers. One HttpClient for the whole app.</summary>
+    /// <summary>Web request helpers. The whole app shares one HttpClient.</summary>
     public static class Http
     {
         public static readonly HttpClient Client = Create();
@@ -33,8 +33,8 @@ namespace MetroTunes.Core
             new HttpStringContent(v.Stringify(), Windows.Storage.Streams.UnicodeEncoding.Utf8, "application/json");
 
         /// <summary>
-        /// Sends a request and parses a JSON object reply. Error replies with a JSON body are
-        /// returned too (callers check "error"); other failures throw with the status code.
+        /// Sends a request and reads the JSON reply. Error replies with JSON are returned too, so check
+        /// "error". Other failures throw.
         /// </summary>
         public static async Task<JsonObject> SendAsync(HttpMethod method, string url, IHttpContent body = null,
             IDictionary<string, string> headers = null, CancellationToken ct = default(CancellationToken))
@@ -42,7 +42,7 @@ namespace MetroTunes.Core
             return (await SendWithStatusAsync(method, url, body, headers, ct)).Item2;
         }
 
-        /// <summary>Like SendAsync, but also returns the HTTP status code (e.g. to detect 401).</summary>
+        /// <summary>Like SendAsync, but also returns the HTTP status code.</summary>
         public static async Task<Tuple<int, JsonObject>> SendWithStatusAsync(HttpMethod method, string url,
             IHttpContent body = null, IDictionary<string, string> headers = null,
             CancellationToken ct = default(CancellationToken))
@@ -75,10 +75,10 @@ namespace MetroTunes.Core
         public HttpStatusException(int status, string message) : base(message) { StatusCode = status; }
     }
 
-    /// <summary>Null-safe JSON navigation for deeply nested InnerTube replies.</summary>
+    /// <summary>Reads deeply nested JSON without crashing on missing parts.</summary>
     public static class J
     {
-        /// <summary>Walks a path of object keys and array indexes; null if any step is missing.</summary>
+        /// <summary>Follows keys and indexes into the JSON. Null if a step is missing.</summary>
         public static IJsonValue At(this IJsonValue v, params object[] path)
         {
             foreach (var p in path)
@@ -114,7 +114,7 @@ namespace MetroTunes.Core
             return null;
         }
 
-        /// <summary>A number, or a numeric string parsed with the invariant culture; fallback if absent.</summary>
+        /// <summary>A number, also when it is written as text. Else the fallback.</summary>
         public static double Num(this IJsonValue v, double fallback, params object[] path)
         {
             var x = v.At(path);
@@ -137,7 +137,7 @@ namespace MetroTunes.Core
             return x != null && x.ValueType == JsonValueType.Object ? x.GetObject() : null;
         }
 
-        /// <summary>Joins the "text" of every run in a {"runs": [...]} object.</summary>
+        /// <summary>Joins the text pieces of a {"runs": [...]} object.</summary>
         public static string Runs(this IJsonValue v, params object[] path)
         {
             var runs = v.Arr(AppendPath(path, "runs"));

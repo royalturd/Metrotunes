@@ -10,14 +10,14 @@ using Windows.Storage;
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// What was played, for "your year in music": one file per year in LocalFolder (plays_2026.json)
-    /// with every song's plays and seconds heard. It never leaves the phone.
+    /// What was played, for "your year in music". One file per year (plays_2026.json) with plays and
+    /// seconds per song. It never leaves the phone.
     /// </summary>
     public static class PlayHistory
     {
         private const string Key = "play_history", FilePrefix = "plays_", FileSuffix = ".json";
 
-        /// <summary>A year's songs by VideoId, and the day counting began.</summary>
+        /// <summary>One year's songs, and the day counting began.</summary>
         public sealed class Year
         {
             public int Number;
@@ -29,9 +29,9 @@ namespace MetroTunes.Core
         private static readonly Stopwatch Watch = Stopwatch.StartNew();
         private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
         private static Year _year;      // the one being written; guarded by Gate
-        private static int _waiting;    // changes queued behind Gate: only the last one writes the file
+        private static int _waiting;    // changes waiting to be saved: only the last one writes the file
 
-        /// <summary>The "save what i play" setting, on by default.</summary>
+        /// <summary>The "save what i play" setting. On by default.</summary>
         public static bool Enabled
         {
             get { return ApplicationData.Current.LocalSettings.Values[Key] as bool? ?? true; }
@@ -43,7 +43,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>The player started, stopped or changed songs. item: the playback item, one per play.</summary>
+        /// <summary>The player started, stopped or changed songs. item: one per play.</summary>
         public static void Update(Track track, object item, bool playing)
         {
             SongPlays d;
@@ -67,7 +67,7 @@ namespace MetroTunes.Core
                     _year.Songs[d.Track.VideoId] = s = new SongPlays { Track = d.Track };
                 else
                 {
-                    // Keep what an earlier play knew and this one doesn't (radio songs lack the artist id).
+                    // Keep details from earlier plays that this one doesn't have.
                     if (string.IsNullOrEmpty(s.Track.ArtistId)) s.Track.ArtistId = d.Track.ArtistId;
                     if (string.IsNullOrEmpty(s.Track.ThumbUrl)) s.Track.ThumbUrl = d.Track.ThumbUrl;
                 }
@@ -82,7 +82,7 @@ namespace MetroTunes.Core
             finally { Gate.Release(); }
         }
 
-        /// <summary>A year as saved, or null when nothing was played in it.</summary>
+        /// <summary>A saved year, or null when nothing was played.</summary>
         public static async Task<Year> LoadAsync(int year)
         {
             await Gate.WaitAsync();
@@ -90,7 +90,7 @@ namespace MetroTunes.Core
             {
                 var y = _year != null && _year.Number == year ? _year : await ReadAsync(year);
                 if (y == null) return null;
-                // A copy: the player goes on counting while a page works with it.
+                // A copy, because the player keeps counting.
                 var copy = new Year { Number = y.Number, Since = y.Since };
                 foreach (var s in y.Songs)
                     copy.Songs[s.Key] = new SongPlays { Track = s.Value.Track, Plays = s.Value.Plays, Seconds = s.Value.Seconds };
@@ -99,7 +99,7 @@ namespace MetroTunes.Core
             finally { Gate.Release(); }
         }
 
-        /// <summary>The years there is a history of, newest first.</summary>
+        /// <summary>The years with a history, newest first.</summary>
         public static async Task<List<int>> YearsAsync()
         {
             var years = new List<int>();
@@ -136,7 +136,7 @@ namespace MetroTunes.Core
             JsonObject o;
             if (!JsonObject.TryParse(await FileIO.ReadTextAsync(file), out o))
             {
-                // Put aside, not overwritten: it is all there is of that year.
+                // Broken file: move it aside, don't overwrite the only copy.
                 await file.RenameAsync(FilePrefix + year + ".broken", NameCollisionOption.GenerateUniqueName);
                 MetroTunes.ErrorLog.Note("play history: the file of " + year + " can't be read, starting a new one");
                 return null;
@@ -165,7 +165,7 @@ namespace MetroTunes.Core
             return y;
         }
 
-        /// <summary>Writes a new file and then swaps it in, so a crash can't leave half a history.</summary>
+        /// <summary>Writes a new file, then swaps it in, so a crash can't leave half a file.</summary>
         private static async Task WriteAsync(Year y)
         {
             var songs = new JsonArray();

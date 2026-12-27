@@ -13,8 +13,8 @@ using Windows.UI.Xaml.Navigation;
 namespace MetroTunes
 {
     /// <summary>
-    /// Shows the cleaned error log and hands it on: through Windows' share screen, or copied for a new
-    /// issue on GitHub. What is sent is what the page shows; the app itself sends nothing.
+    /// Shows the cleaned error log. The user can share it or copy it to a GitHub issue. The app sends
+    /// nothing by itself.
     /// </summary>
     public sealed partial class ErrorLogPage : Page
     {
@@ -48,7 +48,7 @@ namespace MetroTunes
             DataTransferManager.GetForCurrentView().DataRequested -= OnDataRequested;
         }
 
-        // Not the phone's own name (FriendlyName): people put theirs in it.
+        // Not the phone's own name (FriendlyName): it may hold the user's name.
         private static string Phone()
         {
             var d = new EasClientDeviceInformation();
@@ -77,7 +77,7 @@ namespace MetroTunes
         {
             if (_file == null) return;
             e.Request.Data.Properties.Title = "metrotunes error log";
-            // A list of the interface itself: .NET Native can't pass a StorageFile[] here.
+            // Must be this list type: .NET Native can't pass a StorageFile[] here.
             e.Request.Data.SetStorageItems(new List<IStorageItem> { _file });
         }
 

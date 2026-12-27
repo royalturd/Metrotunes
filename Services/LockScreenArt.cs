@@ -14,14 +14,9 @@ using Windows.System.UserProfile;
 namespace MetroTunes.Services
 {
     /// <summary>
-    /// Zune-style art on the phone's own lock screen. When a new track starts playing, a picture
-    /// is composed from the queue's album art (a dimmed mosaic with the current cover as a big
-    /// bright tile) and set as the Windows lock screen image, so the native lock screen (clock,
-    /// notifications and the system media controls) sits on top of it.
-    ///
-    /// Everything here is pixels only (BitmapDecoder/Encoder, no XAML), so it also runs while
-    /// the app plays in the background with the phone locked. UWP cannot read the user's own
-    /// lock image, so turning the setting off leaves the last picture; pick a new one in Settings.
+    /// Puts the current cover on the phone's lock screen, with other covers from the queue dimmed around
+    /// it. Doesn't use XAML, so it also works in the background. An app can't read the user's old lock
+    /// screen picture, so turning this off leaves the last one.
     /// </summary>
     public static class LockScreenArt
     {
@@ -49,7 +44,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Call once from the UI thread (reads the screen size).</summary>
+        /// <summary>Call once from the UI thread. Reads the screen size.</summary>
         public static void Init()
         {
             if (_init) return;
@@ -106,9 +101,8 @@ namespace MetroTunes.Services
         // ---------------------------------------------------------------- picture
 
         /// <summary>
-        /// BGRA pixels: black, a mosaic of dimmed covers (queue from the current track on), and
-        /// the current cover as a full-brightness 2×2 tile in the middle. The top third is left
-        /// darker for the lock screen clock.
+        /// Draws the picture: dimmed covers, with the current one big and bright in the middle. The top is
+        /// darker, for the clock.
         /// </summary>
         private static async Task<byte[]> ComposeAsync(Track t, IReadOnlyList<Track> queue, int index)
         {
@@ -130,7 +124,7 @@ namespace MetroTunes.Services
             int bigCol = (Cols - 2) / 2;
             var cache = new Dictionary<string, byte[]>();
 
-            int n = 1;   // urls[0] is the current cover; the mosaic starts with the next one
+            int n = 1;   // urls[0] is the current cover; the others start with the next one
             for (int r = 0; r < rows; r++)
             {
                 for (int c = 0; c < Cols; c++)
@@ -156,7 +150,7 @@ namespace MetroTunes.Services
             if (Ui.Img(url) != null && !urls.Contains(url)) urls.Add(url);
         }
 
-        /// <summary>Square, centre-cropped BGRA cover at size×size; null if it can't be fetched.</summary>
+        /// <summary>A square cover of the given size. Null if it can't be loaded.</summary>
         private static async Task<byte[]> ArtAsync(Dictionary<string, byte[]> cache, string url, int size)
         {
             var key = size + "|" + url;
@@ -166,7 +160,7 @@ namespace MetroTunes.Services
             try
             {
                 var uri = Ui.Img(url);
-                // Phone songs keep their art in LocalFolder (ms-appdata), which HttpClient can't read.
+                // Songs on the phone have their cover in a file, which HttpClient can't read.
                 Windows.Storage.Streams.IBuffer buf = null;
                 var sharp = size > 180 ? Ui.VideoThumb(url, "hq720") : null;
                 if (sharp != null)
@@ -183,7 +177,7 @@ namespace MetroTunes.Services
                     await ms.WriteAsync(buf);
                     ms.Seek(0);
                     var dec = await BitmapDecoder.CreateAsync(ms);
-                    // Scale so the short side is "size", then crop the middle square.
+                    // Resize the short side, then keep the middle square.
                     double s = (double)size / Math.Min(dec.PixelWidth, dec.PixelHeight);
                     uint sw = Math.Max((uint)size, (uint)Math.Round(dec.PixelWidth * s));
                     uint sh = Math.Max((uint)size, (uint)Math.Round(dec.PixelHeight * s));
@@ -213,7 +207,7 @@ namespace MetroTunes.Services
             return px;
         }
 
-        /// <summary>Copies a size×size tile into the picture at (x, y), scaled in brightness; clipped.</summary>
+        /// <summary>Draws a cover into the picture at (x, y), darkened if needed.</summary>
         private static void Blit(byte[] dst, int w, int h, byte[] src, int size, int x, int y, double bright)
         {
             if (src == null || src.Length < size * size * 4) return;
@@ -238,7 +232,7 @@ namespace MetroTunes.Services
 
         private static async Task<StorageFile> WriteJpegAsync(byte[] px, string name)
         {
-            // Alternate names: the shell may cache an image by path.
+            // Take turns between names: the phone may keep showing an old picture with the same name.
             var file = await ApplicationData.Current.LocalFolder.CreateFileAsync(name, CreationCollisionOption.ReplaceExisting);
             using (var st = await file.OpenAsync(FileAccessMode.ReadWrite))
             {

@@ -5,7 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- One artist, album or folder of the phone's music (home's "local music" shows it all) -->
+    <!-- One artist, album or folder on the phone -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="45" />

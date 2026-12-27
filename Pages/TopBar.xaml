@@ -4,13 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Height="45">
 
-    <!--
-        MixRadio's title bar (themes\generic.xaml EnhancedPhoneApplicationFrame template and
-        EnhancedPhoneApplicationFrame.cs): a 60 px panel in #B3303030 with the home button in a 60 px
-        column, a 1x44 #4DFFFFFF divider, the page title, and - while a song plays - the elapsed time
-        in huge Segoe WP Black at 0.7 opacity, clipped to the bar. Tapping the time opens the player.
-        Scaled x0.75.
-    -->
+    <!-- Top bar: home button, page title and, while a song plays, the play time. Tap the time to open the player. -->
     <UserControl.Resources>
         <Style x:Key="BareButton" TargetType="Button">
             <Setter Property="UseSystemFocusVisuals" Value="False" />
@@ -41,7 +35,7 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- HomeTitleBarButtonTemplate (theme.xaml:371): 25 px grid glyph, accent while pressed -->
+        <!-- Home button, pink while pressed -->
         <Button x:Name="HomeButton" Width="45" Height="45" Click="Home_Click" UseSystemFocusVisuals="False">
             <Button.Template>
                 <ControlTemplate TargetType="Button">
@@ -71,8 +65,7 @@
             </Button.Template>
         </Button>
 
-        <!-- HomeTitleBarTextBlockStyle (theme.xaml:406): SemiLight, white. Not in MixRadio: while a song
-             plays the title takes turns with the song and artist name, so there are two texts to slide. -->
+        <!-- Two texts, so one can slide out while the next slides in -->
         <Grid x:Name="Titles" Grid.Column="1" Margin="9,0,9,0" IsHitTestVisible="False">
             <TextBlock x:Name="TitleText" VerticalAlignment="Center"
                        FontFamily="{StaticResource FontSemiLight}" FontSize="{StaticResource FontSizeNormal}"
@@ -88,7 +81,7 @@
         <Rectangle Grid.Column="1" Width="1" Height="33" HorizontalAlignment="Left" VerticalAlignment="Center"
                    Fill="#4DFFFFFF" />
 
-        <!-- TrackProgressButton: clip Rect 0,-7,200,60 -->
+        <!-- Play time, cut off at the bar's edge -->
         <Button x:Name="CounterButton" Grid.Column="2" Style="{StaticResource BareButton}" Visibility="Collapsed"
                 Click="Counter_Click">
             <Grid Height="45">

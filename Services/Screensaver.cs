@@ -20,15 +20,9 @@ using Windows.UI.Xaml.Shapes;
 namespace MetroTunes.Services
 {
     /// <summary>
-    /// Zune HD style now-playing screensaver. After IdleDelay without input while music plays and
-    /// the app is in front, a full-screen black popup cycles scenes of scrolling song, artist and
-    /// album type and slivers of album art (see ZuneScreen).
-    ///
-    /// The phone must not lock while the screensaver waits or runs, so a DisplayRequest is held
-    /// whenever the feature is on, the window is visible and music plays (or the screensaver is
-    /// up). It is released when playback stops (after PausedGrace with the screensaver up), when
-    /// the app goes to the background or when the setting is turned off, so the normal screen
-    /// timeout and lock come back. UI thread only.
+    /// Zune HD style screensaver with moving song names and covers. Starts after IdleDelay without a touch
+    /// while music plays. The phone must not lock while it waits or runs, so it keeps the screen on, and
+    /// lets go when the music stops, the app is left or the setting is off. UI thread only.
     /// </summary>
     public static class Screensaver
     {
@@ -58,14 +52,14 @@ namespace MetroTunes.Services
 
         private const string LyricsKey = "screensaver_lyrics";
 
-        /// <summary>The "synced lyrics on the screensaver" setting, off by default.</summary>
+        /// <summary>Show synced lyrics on the screensaver. Off by default.</summary>
         public static bool ShowLyrics
         {
             get { return ApplicationData.Current.LocalSettings.Values[LyricsKey] as bool? ?? false; }
             set { ApplicationData.Current.LocalSettings.Values[LyricsKey] = value; }
         }
 
-        /// <summary>The "screensaver after" setting: idle time before it shows, 30 seconds by default.</summary>
+        /// <summary>How long to wait before it shows. 30 seconds by default.</summary>
         public static TimeSpan IdleDelay
         {
             get
@@ -88,7 +82,7 @@ namespace MetroTunes.Services
 
         public static bool IsShowing => _screen != null;
 
-        /// <summary>Starts watching input and playback. Call once, with the window's root element.</summary>
+        /// <summary>Starts watching touches and playback. Call once with the window's root element.</summary>
         public static void Init(UIElement root)
         {
             if (_idle != null || root == null) return;
@@ -96,7 +90,7 @@ namespace MetroTunes.Services
             _idle = new DispatcherTimer { Interval = IdleDelay };
             _idle.Tick += (s, e) => { _idle.Stop(); TryShow(); };
 
-            // handledEventsToo: buttons, lists and pivots mark their input handled.
+            // handledEventsToo: also see touches that buttons and lists already used.
             root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointer), true);
             root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointer), true);
             root.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnPointer), true);
@@ -110,7 +104,7 @@ namespace MetroTunes.Services
             Refresh();
         }
 
-        /// <summary>Shows the screensaver now (if music plays), without waiting for the idle delay.</summary>
+        /// <summary>Shows the screensaver now, if music plays.</summary>
         public static void Show()
         {
             if (_screen != null || _idle == null || !Enabled || !Player.Instance.IsPlaying) return;
@@ -130,7 +124,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Closes the screensaver and starts the idle wait again. False if it was not up.</summary>
+        /// <summary>Closes the screensaver and starts waiting again. False if it wasn't open.</summary>
         public static bool Dismiss()
         {
             if (!Close()) return false;
@@ -142,7 +136,7 @@ namespace MetroTunes.Services
 
         private static void OnKey(object sender, KeyRoutedEventArgs e) => Activity();
 
-        /// <summary>User input on the page: push the screensaver back by IdleDelay.</summary>
+        /// <summary>The user touched the page: start waiting again.</summary>
         private static void Activity()
         {
             if (!_armed || _screen != null) return;
@@ -153,12 +147,12 @@ namespace MetroTunes.Services
         private static void TryShow()
         {
             if (!Window.Current.Visible) return;
-            // Never cover the sign-in code the user is copying to another device.
+            // Never cover the sign-in code.
             if ((Window.Current.Content as Frame)?.Content is SettingsPage) { _idle.Start(); return; }
             Show();
         }
 
-        /// <summary>Re-reads setting, window and playback state; holds or releases the display.</summary>
+        /// <summary>Checks the setting, window and playback, and keeps the screen on or lets go.</summary>
         private static void Refresh()
         {
             if (_idle == null) return;
@@ -190,7 +184,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Called by the screen once playback has stayed stopped for PausedGrace.</summary>
+        /// <summary>Called when the music has been stopped for PausedGrace.</summary>
         internal static void Expire()
         {
             Close();
@@ -231,15 +225,10 @@ namespace MetroTunes.Services
     }
 
     /// <summary>
-    /// The screensaver popup itself, after the Zune HD's: three scenes on pure black (AMOLED: unlit
-    /// pixels), crossfading every SceneTime.
-    ///   1. Lines tilted -28 degrees scrolling both ways: artist light, title bold, album, over the
-    ///      title in giant light type, with the play time top left.
-    ///   2. Slanted slivers cut from the album art sliding diagonally across.
-    ///   3. Big horizontal lines, light and bold, scrolling in alternate directions; one carries the time.
-    /// With the lyrics setting on and a song that has timed lyrics, the scenes keep to the top of the
-    /// screen and the line being sung stands on plain black below them, with the next one.
-    /// Everything moves all the time (burn-in). Built in code; owned by Screensaver.
+    /// The screensaver itself: three scenes on black that take turns. 1. Tilted lines with song, artist,
+    /// album and time. 2. Slanted strips of the cover. 3. Big lines moving left and right. With lyrics on,
+    /// the scenes stay at the top and the current line shows below. Everything keeps moving to protect the
+    /// screen from burn-in.
     /// </summary>
     internal sealed class ZuneScreen
     {
@@ -262,7 +251,7 @@ namespace MetroTunes.Services
         private readonly Brush _ink = new SolidColorBrush(Color.FromArgb(0xFF, 0xED, 0xEB, 0xF7));
 
         private double _w, _h, _scale;
-        private double _stageH;             // height of the scenes: all of it, or StageShare with lyrics
+        private double _stageH;             // height of the scenes: all of it, or part of it with lyrics
         private const double StageShare = 0.7;
         private int _scene;
         private string _shownId;
@@ -272,7 +261,7 @@ namespace MetroTunes.Services
 
         public void Open()
         {
-            // Full screen: the phone's status bar and navigation buttons hide (a swipe brings them back).
+            // Full screen hides the status bar and buttons. A swipe brings them back.
             try
             {
                 var view = ApplicationView.GetForCurrentView();
@@ -300,7 +289,7 @@ namespace MetroTunes.Services
                 s.Visibility = Visibility.Collapsed;
                 _stage.Children.Add(s);
             }
-            // Where the scenes end above the lyrics they fade into the black.
+            // The scenes fade to black above the lyrics.
             _edge.Fill = new LinearGradientBrush
             {
                 StartPoint = new Windows.Foundation.Point(0, 0),
@@ -357,7 +346,7 @@ namespace MetroTunes.Services
             catch (Exception ex) { Debug.WriteLine("full screen: " + ex.Message); }
         }
 
-        /// <summary>Going full screen (or rotating) resizes the window: lay the scenes out again.</summary>
+        /// <summary>The window changed size: lay out the scenes again.</summary>
         private void OnSizeChanged(object sender, WindowSizeChangedEventArgs e)
         {
             _w = e.Size.Width;
@@ -371,7 +360,7 @@ namespace MetroTunes.Services
             if (t != null) Build(t);
         }
 
-        /// <summary>New track (or playback state): rebuild the scenes for it.</summary>
+        /// <summary>New song, or paused or resumed: make the scenes again.</summary>
         public void Update()
         {
             var t = Player.Instance.Current;
@@ -414,7 +403,7 @@ namespace MetroTunes.Services
             _lineNow.FontSize = Math.Round(_h * 0.045);
             _lineNext.FontSize = Math.Round(_h * 0.03);
             _lineNext.Margin = new Thickness(0, Math.Round(_h * 0.015), 0, 0);
-            // Slowly up and down, so the text never rests on the same pixels.
+            // Move slowly up and down, so the text never stays on the same pixels.
             _drift?.Stop();
             var a = Anim(_lyrics.RenderTransform, "Y", 0, _h * 0.025, 45);
             a.AutoReverse = true;
@@ -423,7 +412,7 @@ namespace MetroTunes.Services
             _drift.Begin();
         }
 
-        /// <summary>Gives the scenes the whole screen, or the top of it when there are lyrics. True if that changed.</summary>
+        /// <summary>Gives the scenes the whole screen, or only the top with lyrics. True if that changed.</summary>
         private bool SizeStage()
         {
             double h = _lines != null ? Math.Round(_h * StageShare) : _h;
@@ -489,10 +478,10 @@ namespace MetroTunes.Services
             BuildLines(title, artist, album);
         }
 
-        /// <summary>Scene 1: tilted lines over giant type, the time top left.</summary>
+        /// <summary>Scene 1: tilted lines over giant text, the time at the top left.</summary>
         private void BuildDiagonal(string title, string artist, string album)
         {
-            // An oversized canvas turned about its centre, so the tilted rows reach every edge.
+            // Larger than the screen, so the tilted lines reach every edge.
             double cw = _w * 2.2, ch = _stageH * 1.4;
             var tilted = new Canvas
             {
@@ -529,7 +518,7 @@ namespace MetroTunes.Services
             _scenes[0].Children.Add(time);
         }
 
-        /// <summary>Scene 2: slanted slivers of album art sliding up across the screen.</summary>
+        /// <summary>Scene 2: slanted strips of the cover sliding across.</summary>
         private void BuildSlivers()
         {
             var host = new Canvas();
@@ -553,7 +542,7 @@ namespace MetroTunes.Services
                 Canvas.SetTop(sliver, _stageH * (0.1 + 0.18 * i));
                 host.Children.Add(sliver);
 
-                // Bottom left to top right along the tilt, each at its own pace and phase.
+                // From bottom left to top right, each at its own speed.
                 var sb = new Storyboard();
                 sb.Children.Add(Anim(move, "TranslateX", -_w * 1.2, _w * 1.2, secs[i]));
                 sb.Children.Add(Anim(move, "TranslateY", _stageH * 0.64, -_stageH * 0.64, secs[i]));
@@ -563,7 +552,7 @@ namespace MetroTunes.Services
             }
         }
 
-        /// <summary>Scene 3: four big lines scrolling in alternate directions, one with the time.</summary>
+        /// <summary>Scene 3: four big lines moving in opposite directions, one with the time.</summary>
         private void BuildLines(string title, string artist, string album)
         {
             var host = new Canvas();
@@ -590,10 +579,7 @@ namespace MetroTunes.Services
             FontSize = size,
         };
 
-        /// <summary>
-        /// One endless scrolling line at y on host: the runs repeated until they cover the width
-        /// plus one repeat, slid by exactly one repeat and started over (seamless).
-        /// </summary>
+        /// <summary>One endless moving line. The text repeats, so the jump back to the start can't be seen.</summary>
         private TextBlock Marquee(Panel host, double width, double y, double opacity, bool leftward,
                                   double pxPerSec, params Run[] unit)
         {
@@ -614,7 +600,7 @@ namespace MetroTunes.Services
             for (int i = 0; i < repeats; i++)
                 foreach (var r in unit)
                 {
-                    // The live time run is updated in place: keep it, copy the rest.
+                    // The time changes, so keep that text and copy the rest.
                     var piece = i == 0 ? r : Copy(r);
                     if (i > 0 && _timeRuns.Contains(r)) _timeRuns.Add(piece);
                     line.Inlines.Add(piece);
@@ -656,7 +642,7 @@ namespace MetroTunes.Services
             return a;
         }
 
-        /// <summary>A crop of the art: fills the sliver, anchored at a random edge.</summary>
+        /// <summary>A strip of the cover, cut from a random edge.</summary>
         private Brush ArtBrush(string url, double width)
         {
             if (Ui.Img(url) == null) return _ink;
@@ -683,7 +669,7 @@ namespace MetroTunes.Services
             if (Player.Instance.IsPlaying) _stoppedSeconds = 0;
             else if (++_stoppedSeconds >= (int)Screensaver.PausedGrace.TotalSeconds)
             {
-                // Stopped for a while: let the phone time out and lock as usual.
+                // Stopped for a while: let the phone lock as usual.
                 Screensaver.Expire();
             }
         }
@@ -696,7 +682,7 @@ namespace MetroTunes.Services
             _timeText = text;
             foreach (var t in _times) t.Text = text;
             foreach (var r in _timeRuns) r.Text = text;
-            // 9:59 -> 10:00 changes the line's width: rebuild so the loop stays seamless.
+            // 9:59 -> 10:00 is wider: make the line again.
             var cur = Player.Instance.Current;
             if (widthChange && _timeRuns.Count > 0 && cur != null) Build(cur);
         }
@@ -727,7 +713,7 @@ namespace MetroTunes.Services
 
         // ---------------------------------------------------------------- art
 
-        /// <summary>Art for the slivers: the current song first, then the queue, then recently played.</summary>
+        /// <summary>Covers for the strips: the current song, then the queue, then recently played.</summary>
         private void FillPool(Track current)
         {
             _pool.Clear();

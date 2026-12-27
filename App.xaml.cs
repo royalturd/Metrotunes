@@ -27,8 +27,7 @@ namespace MetroTunes
         {
             InitializeComponent();
             UnhandledException += OnUnhandledException;
-            // In the background only the music should hold memory: pages drop their art (they listen
-            // for EnteredBackground themselves), the blur cache goes, and the rest is collected.
+            // In the background only the music should use memory: drop the pictures and clean up.
             EnteredBackground += (s, e) => Trim();
             try
             {
@@ -51,7 +50,7 @@ namespace MetroTunes
             var frame = Window.Current.Content as Frame;
             if (frame == null)
             {
-                frame = new Frame { ContentTransitions = null }; // Nav plays MixRadio's transitions
+                frame = new Frame { ContentTransitions = null }; // Nav plays our own page animations
                 frame.NavigationFailed += (s, a) => Debug.WriteLine("Navigation failed: " + a.Exception);
                 Window.Current.Content = frame;
                 SystemNavigationManager.GetForCurrentView().BackRequested += OnBackRequested;
@@ -79,14 +78,14 @@ namespace MetroTunes
 
         private static void OnBackRequested(object sender, BackRequestedEventArgs e)
         {
-            // Back closes the screensaver first; it never navigates from under it.
+            // Back closes the screensaver first, without leaving the page.
             if (Screensaver.Dismiss() || Nav.Back()) e.Handled = true;
         }
 
         private static void OnUnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
         {
             Debug.WriteLine("Unhandled exception: " + e.Exception);
-            // Network and parse errors must never kill the app; only let truly fatal ones through.
+            // Network and parsing errors must not close the app. Only truly fatal ones may.
             var ex = e.Exception;
             ErrorLog.Append(ex);
             if (ex is OutOfMemoryException)
@@ -97,7 +96,7 @@ namespace MetroTunes
 
         private static Popup _statusPopup;
 
-        /// <summary>Short non-blocking banner at the top of the window (UI thread; see Ui.Toast).</summary>
+        /// <summary>Short message at the top of the window. UI thread only.</summary>
         internal static void ShowStatus(string text)
         {
             try
@@ -139,16 +138,14 @@ namespace MetroTunes
     }
 
     /// <summary>
-    /// Page background art, optionally blurred. The blur is done in code, without Win2D:
-    /// the art is decoded at 96 px, box-blurred three times (close to a Gaussian), and shown
-    /// stretched. It costs very little on the phone and works on build 15063.
-    /// Call from the UI thread only.
+    /// Page background picture, blurred if the user wants. The blur is done on a tiny copy (96 px) that is
+    /// then stretched, so it costs little. UI thread only.
     /// </summary>
     public static class Backdrop
     {
         private const string Key = "blur_bg";
-        private const int Size = 96;      // decode size of the long side
-        private const int Radius = 5;     // per box pass, in pixels at Size
+        private const int Size = 96;      // size of the long side when loading
+        private const int Radius = 5;     // per round, in pixels at Size
         private const int CacheMax = 4;
 
         private static readonly List<KeyValuePair<string, WriteableBitmap>> Cache =
@@ -161,13 +158,13 @@ namespace MetroTunes
             set { ApplicationData.Current.LocalSettings.Values[Key] = value; }
         }
 
-        /// <summary>Drops the blurred art kept for reuse (the app went to the background).</summary>
+        /// <summary>Drops the saved blurred pictures when the app goes to the background.</summary>
         public static void Clear() => Cache.Clear();
 
-        /// <summary>Shows url's art in target: blurred when the setting is on, else sharp at sharpWidth.</summary>
+        /// <summary>Shows the picture: blurred when the setting is on, else sharp.</summary>
         public static async void Apply(Image target, string url, int sharpWidth)
         {
-            target.Tag = url; // newest request wins when loads overlap
+            target.Tag = url; // if loads overlap, the newest one wins
             var u = Ui.Img(url);
             if (u == null || !Blur)
             {
@@ -220,7 +217,7 @@ namespace MetroTunes
             }
         }
 
-        /// <summary>One separable box blur (horizontal then vertical) over BGRA pixels, edges clamped.</summary>
+        /// <summary>One round of blur: across, then down.</summary>
         private static void BoxBlur(byte[] p, int w, int h, int r)
         {
             var tmp = new byte[p.Length];
@@ -254,7 +251,7 @@ namespace MetroTunes
         private static int Clamp(int i, int len) => i < 0 ? 0 : (i >= len ? len - 1 : i);
     }
 
-    /// <summary>Small UI helpers shared by the pages (also used from x:Bind function bindings).</summary>
+    /// <summary>Small helpers used by all pages.</summary>
     public static class Ui
     {
         public static Uri Img(string url)
@@ -266,10 +263,9 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// A video's thumbnail without black bars. YouTube's 4:3 sizes (hqdefault, sddefault, default) have them
-        /// built in above and below the wide picture; the 16:9 ones don't: mqdefault (320x180, always there)
-        /// and hq720 (1280x720, not for every video). Null for anything else, also for the signed links
-        /// (?sqp=), which are cut to size already.
+        /// A video thumbnail without black bars. hqdefault, sddefault and default have bars built in;
+        /// mqdefault (always there) and hq720 (not for every video) don't. Null for other pictures and for
+        /// signed links (?sqp=), which are already cropped.
         /// </summary>
         public static string VideoThumb(string url, string size)
         {
@@ -288,8 +284,8 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// Square art decoded at a fixed physical size (at most MaxDecode) to keep memory low. Of a wide
-        /// video thumbnail that is the height, as the square shows its middle.
+        /// Square picture loaded at a fixed size to save memory. Wide thumbnails use the height, because
+        /// the square shows their middle.
         /// </summary>
         public static BitmapImage Bitmap(string url, int decodeWidth)
         {
@@ -316,10 +312,7 @@ namespace MetroTunes
 
         private static int _maxDecode;
 
-        /// <summary>
-        /// Widest art decode: 400 px on phones that give an app under 600 MB (the 1 GB phones),
-        /// else 720. A 720 px square is 2 MB of pixels; on a 1 GB phone a few of those add up.
-        /// </summary>
+        /// <summary>Largest picture size: 400 px on phones with 1 GB of memory, else 720.</summary>
         public static int MaxDecode
         {
             get
@@ -354,7 +347,7 @@ namespace MetroTunes
             return new Track { VideoId = it.Id, Title = it.Title, Artist = it.Subtitle, ThumbUrl = it.ThumbUrl };
         }
 
-        /// <summary>Song: play it with a radio queue behind it. Album/playlist/artist: open the page.</summary>
+        /// <summary>Song: plays it, then similar songs. Anything else: opens its page.</summary>
         public static void Open(Frame frame, Item it)
         {
             if (it == null) return;
@@ -374,8 +367,8 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// One plain message for any load failure, MixRadio style: no raw exception text (that goes
-        /// to errors.log). retry: the page has a retry link under the message.
+        /// One simple message when loading fails. The details go to errors.log. retry: the page shows a
+        /// retry link.
         /// </summary>
         public static string Message(Exception ex, bool retry = true)
         {
@@ -388,7 +381,7 @@ namespace MetroTunes
             return m + (retry ? ", then tap retry." : ".");
         }
 
-        /// <summary>No internet connection right now (false when it can't tell).</summary>
+        /// <summary>True when there is no internet. False when we can't tell.</summary>
         public static bool Offline()
         {
             try
@@ -399,7 +392,7 @@ namespace MetroTunes
             catch (Exception) { return false; }
         }
 
-        /// <summary>WinINet errors (0x80072EE0-0x80072F8F): no route, name not resolved, connection reset.</summary>
+        /// <summary>Windows' network errors (0x80072EE0-0x80072F8F), like no connection or server not found.</summary>
         public static bool IsNetwork(Exception ex)
         {
             for (; ex != null; ex = ex.InnerException)
@@ -410,7 +403,7 @@ namespace MetroTunes
             return false;
         }
 
-        /// <summary>The banner at the top of the window, from any thread. Shown only while the app is on screen.</summary>
+        /// <summary>Message at the top of the window, from any thread. Only while the app is on screen.</summary>
         public static void Toast(string text)
         {
             try
@@ -423,7 +416,7 @@ namespace MetroTunes
         }
     }
 
-    /// <summary>Whether the first-run welcome (MainPage) still has to be shown.</summary>
+    /// <summary>Whether to show the first-run welcome.</summary>
     public static class Welcome
     {
         private const string Key = "welcomed";
@@ -433,8 +426,8 @@ namespace MetroTunes
         public static void Done() => ApplicationData.Current.LocalSettings.Values[Key] = true;
 
         /// <summary>
-        /// Someone updating from an older version has seen the app already: no welcome, and their
-        /// phone music keeps being scanned as before. Call before the first page loads.
+        /// People updating from an older version skip the welcome, and their phone music keeps being
+        /// scanned. Call before the first page loads.
         /// </summary>
         public static void Init()
         {
@@ -446,17 +439,14 @@ namespace MetroTunes
         }
     }
 
-    /// <summary>
-    /// Start tiles pinned from the player ("pin to start"): the tile's launch arguments carry the
-    /// song, and launching from it plays that song's radio.
-    /// </summary>
+    /// <summary>Songs pinned to Start. The tile remembers the song and plays its radio when tapped.</summary>
     public static class PinnedMix
     {
         private const string Prefix = "radio:";
 
         public static string TileId(Track t)
         {
-            // Tile ids allow letters, digits, '.' and '_' only, at most 64 characters.
+            // Tile ids: only letters, digits, '.' and '_', at most 64 characters.
             var sb = new System.Text.StringBuilder("mix_");
             foreach (var c in t.VideoId ?? "")
                 sb.Append(char.IsLetterOrDigit(c) && c < 128 ? c : '_');
@@ -474,7 +464,7 @@ namespace MetroTunes
             return Prefix + o.Stringify();
         }
 
-        /// <summary>The song a tile's arguments name, or null when they are not ours.</summary>
+        /// <summary>The song saved in a tile, or null if the tile isn't ours.</summary>
         public static Track Parse(string args)
         {
             if (string.IsNullOrEmpty(args) || !args.StartsWith(Prefix, StringComparison.Ordinal)) return null;
@@ -486,18 +476,17 @@ namespace MetroTunes
     }
 
     /// <summary>
-    /// Recently played tracks and recent searches, kept in LocalSettings as JSON. A setting holds at
-    /// most 8 KB, too little for the whole track list, so each track has its own.
+    /// Recently played songs and recent searches. One setting holds only 8 KB, so each song has its own.
     /// </summary>
     public static class Recent
     {
-        private const string TracksKey = "recent_tracks";     // up to 1.2: the last 3 in one setting
+        private const string TracksKey = "recent_tracks";     // up to 1.2: the last 3 songs in one setting
         private const string TracksContainer = "recently_played";
         private const int MaxTracks = 20;
         private const string SearchesKey = "recent_searches";
         private static readonly object Gate = new object();
 
-        /// <summary>Goes up with every track added, so a page can tell whether its list is old.</summary>
+        /// <summary>Goes up with every song added, so a page knows when its list is old.</summary>
         public static int Version { get { return _version; } }
         private static volatile int _version;
 
@@ -610,10 +599,7 @@ namespace MetroTunes
         }
     }
 
-    /// <summary>
-    /// Appends exceptions to LocalFolder\errors.log (time, type, message, stack), keeping the
-    /// newest ~64 KB. Fire-and-forget; never throws.
-    /// </summary>
+    /// <summary>Writes errors to errors.log and keeps the newest 64 KB. Never throws.</summary>
     public static class ErrorLog
     {
         private const string FileName = "errors.log";
@@ -633,10 +619,7 @@ namespace MetroTunes
             var ignored = WriteAsync(entry);
         }
 
-        /// <summary>
-        /// Writes a step marker to LocalFolder\trace.log at once (synchronously), so the last line
-        /// survives a native crash that kills the app before errors.log could be written.
-        /// </summary>
+        /// <summary>Writes a step to trace.log right away, so it is there even if the app crashes next.</summary>
         public static void Step(string text)
         {
             try
@@ -647,14 +630,14 @@ namespace MetroTunes
             catch (Exception) { }
         }
 
-        /// <summary>Appends a one-line note (playback failures and the like).</summary>
+        /// <summary>Adds a one-line note, for example when a song fails.</summary>
         public static void Note(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
             var ignored = WriteAsync(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz") + "  " + text + "\r\n\r\n");
         }
 
-        /// <summary>The whole log as it is on the phone; "" when there is none.</summary>
+        /// <summary>The whole log, or "" when there is none.</summary>
         public static async Task<string> ReadAsync()
         {
             await Lock.WaitAsync();
@@ -686,7 +669,7 @@ namespace MetroTunes
                     var text = (await FileIO.ReadTextAsync(file)) + entry;
                     if (text.Length > MaxChars)
                     {
-                        // Trim oldest entries, cutting at an entry boundary.
+                        // Drop the oldest entries, whole ones only.
                         text = text.Substring(text.Length - MaxChars);
                         int cut = text.IndexOf("\r\n\r\n", StringComparison.Ordinal);
                         if (cut >= 0 && cut + 4 < text.Length) text = text.Substring(cut + 4);

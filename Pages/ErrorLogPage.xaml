@@ -5,7 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- errors.log (ours, not MixRadio's): shows exactly what would be sent, cleaned by LogReport. -->
+    <!-- Shows exactly what would be sent, already cleaned by LogReport -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

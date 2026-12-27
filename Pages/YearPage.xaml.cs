@@ -19,7 +19,7 @@ namespace MetroTunes
         public int Index { get; set; }
     }
 
-    /// <summary>Your year in music. Parameter: the year (int), or nothing for this one.</summary>
+    /// <summary>Your year in music. Parameter: the year, or nothing for this one.</summary>
     public sealed partial class YearPage : Page
     {
         private const int MaxRows = 100;
@@ -147,7 +147,7 @@ namespace MetroTunes
             if (row != null) PlayFrom(row.Index);
         }
 
-        /// <summary>Plays the songs in the order of the list, starting at one of them.</summary>
+        /// <summary>Plays the list in order, starting at one song.</summary>
         private void PlayFrom(int index)
         {
             if (_stats == null || index >= _stats.Songs.Count) return;
@@ -164,7 +164,7 @@ namespace MetroTunes
             if (row != null) OpenArtist(row.Index);
         }
 
-        /// <summary>The artist's page; without an id, the first artist a search for the name finds.</summary>
+        /// <summary>Opens the artist's page. Without an id, searches by name.</summary>
         private async void OpenArtist(int index)
         {
             if (_stats == null || index >= _stats.Artists.Count || _findingArtist) return;

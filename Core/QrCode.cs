@@ -5,10 +5,8 @@ using System.Text;
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// Minimal QR Code encoder (ISO/IEC 18004): byte mode, error correction level M,
-    /// versions 1 to 10 (up to 213 bytes), mask chosen by the standard penalty score.
-    /// Pure C#, no dependencies, so it works under .NET Native on build 15063.
-    /// Follows Project Nayuki's reference "QR Code generator library" (MIT) step by step.
+    /// Makes QR codes for up to 213 bytes of text (versions 1 to 10, error correction M). No other
+    /// libraries needed. Follows Project Nayuki's "QR Code generator library" (MIT).
     /// </summary>
     public sealed class QrCode
     {
@@ -26,10 +24,10 @@ namespace MetroTunes.Core
         private readonly bool[,] _modules;    // [y, x], true = dark
         private readonly bool[,] _isFunction;
 
-        /// <summary>True if the module at (x, y) is dark. Outside the symbol: light.</summary>
+        /// <summary>True if the square at (x, y) is dark. Outside the code: light.</summary>
         public bool this[int x, int y] => x >= 0 && x < Size && y >= 0 && y < Size && _modules[y, x];
 
-        /// <summary>Encodes text as UTF-8 in byte mode. Throws if it does not fit in version 10-M.</summary>
+        /// <summary>Makes the QR code for a text. Throws if it is too long.</summary>
         public static QrCode EncodeText(string text) => EncodeBytes(Encoding.UTF8.GetBytes(text ?? ""));
 
         public static QrCode EncodeBytes(byte[] data)
@@ -77,7 +75,7 @@ namespace MetroTunes.Core
                 DrawFormatBits(m);
                 int p = Penalty();
                 if (p < minPenalty) { best = m; minPenalty = p; }
-                ApplyMask(m);   // XOR: undoes it
+                ApplyMask(m);   // XOR again: undoes it
             }
             Mask = best;
             ApplyMask(best);
@@ -196,7 +194,7 @@ namespace MetroTunes.Core
                 Array.Copy(data, k, dat, 0, datLen);
                 k += datLen;
                 var ecc = RsRemainder(dat, divisor);
-                // Short blocks get a placeholder byte so all blocks line up; it is skipped below.
+                // Shorter blocks get a filler byte so all line up. It is skipped below.
                 var block = new byte[shortLen + 1];
                 Array.Copy(dat, block, datLen);
                 Array.Copy(ecc, 0, block, shortLen + 1 - eccLen, eccLen);

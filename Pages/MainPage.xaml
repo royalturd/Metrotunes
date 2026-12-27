@@ -7,14 +7,11 @@
     NavigationCacheMode="Required"
     Background="Black">
 
-    <!--
-        Hub laid out like the WP8 music panorama, scaled x0.75 for a 360 px wide screen:
-        "play" (now playing / play me + shortcut tiles + recents), "mixes", "my music", "search".
-    -->
+    <!-- Home: play, mixes, my music, local music and search -->
 
     <Page.Resources>
         <DataTemplate x:Key="NoTitle"><Grid Height="0" /></DataTemplate>
-        <!-- Mix tile: art with a 45 px accent strip carrying the name (WP8 207 px, 18 px gap) -->
+        <!-- Mix tile: picture with the name on a pink strip -->
         <DataTemplate x:Key="MixTile" x:DataType="core:Item">
             <Grid Width="155" Height="155" Margin="0,0,13.5,13.5" Background="{StaticResource MixAccentBrush}">
                 <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -27,7 +24,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Search result / playlist row: 90 px packshot, bold title, subtitle (WP8 120 px) -->
+        <!-- Search result or playlist: picture, bold title, subtitle -->
         <DataTemplate x:Key="ItemRow" x:DataType="core:Item">
             <Grid Height="90" Margin="0,0,0,9">
                 <Grid.ColumnDefinitions>
@@ -44,14 +41,14 @@
             </Grid>
         </DataTemplate>
 
-        <!-- my music: artist row (WP8 75 px) -->
+        <!-- my music: artist row -->
         <DataTemplate x:Key="ArtistRow" x:DataType="core:Item">
             <Grid Height="56">
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeText}" VerticalAlignment="Center" />
             </Grid>
         </DataTemplate>
 
-        <!-- my music: album row, 90 px art (WP8 132 px row, 120 px art) -->
+        <!-- my music: album row -->
         <DataTemplate x:Key="AlbumRow" x:DataType="core:Item">
             <Grid Height="99">
                 <Grid.ColumnDefinitions>
@@ -72,7 +69,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- my music: song row (WP8 84 px) -->
+        <!-- my music: song row -->
         <DataTemplate x:Key="SongRow" x:DataType="core:Track">
             <StackPanel Height="63">
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
@@ -80,7 +77,7 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- play: recently played song, 54 px art -->
+        <!-- play: recently played song -->
         <DataTemplate x:Key="RecentRow" x:DataType="core:Track">
             <Grid Height="63">
                 <Grid.ColumnDefinitions>
@@ -115,8 +112,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <!-- MixRadio's HomeApplicationBar (mainpage.xaml:34): account and help buttons, opacity 0.7.
-         Ours opens the settings, which hold the account. -->
+    <!-- Buttons at the bottom. Settings also has the account. -->
     <Page.BottomAppBar>
         <CommandBar ClosedDisplayMode="Compact" Background="{StaticResource AppBarBrush}">
             <AppBarButton Label="settings" Click="Settings_Click">
@@ -141,17 +137,16 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Hub background: current track art under a black 0.3 veil -->
+        <!-- Background: the current cover, slightly darkened -->
         <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
         <Rectangle Grid.RowSpan="2" Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
 
-        <!-- Not in MixRadio (its hub had no title bar): the top bar with the play time, only while a
-             song plays. The big pivot title gives way to it then (see UpdatePlayer). -->
+        <!-- Top bar, only while a song plays. The big title hides then (see UpdatePlayer). -->
         <local:TopBar x:Name="Bar" Text="metrotunes" IsHome="True" Visibility="Collapsed" />
 
         <Pivot x:Name="Hub" Grid.Row="1" Title="metrotunes" HeaderTemplate="{StaticResource PivotHeader}"
                SelectionChanged="Hub_SelectionChanged">
-            <!-- 126 px title band (WP8 168 px) -->
+            <!-- big title -->
             <Pivot.TitleTemplate>
                 <DataTemplate>
                     <Grid Height="126">
@@ -171,7 +166,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <!-- left column: now playing / play me 171, search (create-mix slot) or play me 126, recent 72 -->
+                        <!-- left column: now playing, search or play me, recent -->
                         <StackPanel>
                             <Button x:Name="NowTile" Width="171" Height="171" Margin="0,0,9,9"
                                     Style="{StaticResource TileButton}" Click="NowTile_Click">
@@ -184,7 +179,7 @@
                                     <TextBlock x:Name="NowName" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
                                                FontSize="18" Foreground="White" TextWrapping="Wrap" MaxHeight="51"
                                                Margin="9,9,9,0" VerticalAlignment="Top" Visibility="Collapsed" />
-                                    <!-- big translucent position counter: minutes and seconds in separate blocks -->
+                                    <!-- big play time: minutes and seconds are separate -->
                                     <Grid x:Name="NowCounter" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                           Visibility="Collapsed">
                                         <Grid.ColumnDefinitions>
@@ -232,7 +227,7 @@
                             </Button>
                         </StackPanel>
 
-                        <!-- right column: recent 72, mixes 126, recent 72, my music 126 -->
+                        <!-- right column: recent, mixes, recent, my music -->
                         <StackPanel Grid.Column="1" Margin="0,18,0,0">
                             <Button x:Name="Recent0" HorizontalAlignment="Left" Width="72" Height="72" Margin="0,0,9,9"
                                     Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
@@ -274,7 +269,7 @@
 
                     </Grid>
 
-                    <!-- MixRadio had a "recently played" link here; ours is the list itself -->
+                    <!-- recently played songs -->
                     <TextBlock Text="recently played" Style="{StaticResource LargeText}" Margin="0,9,0,9" />
                     <TextBlock x:Name="RecentEmpty" Text="songs you play show up here." Style="{StaticResource NormalText}"
                                Visibility="Collapsed" />
@@ -286,7 +281,7 @@
                 </ScrollViewer>
             </PivotItem>
 
-            <!-- mixes: "featured" = home shelves, "categories" = charts -->
+            <!-- mixes: "featured" and "categories" (charts) -->
             <PivotItem Header="mixes">
                 <Grid>
                     <Pivot x:Name="MixesPivot" HeaderTemplate="{StaticResource SubPivotHeader}" Margin="-12,0,-12,0">
@@ -321,7 +316,7 @@
                 </Grid>
             </PivotItem>
 
-            <!-- my music: artists / albums / songs (from liked songs) / playlists -->
+            <!-- my music: artists, albums, songs (from liked songs), playlists -->
             <PivotItem Header="my music">
                 <Grid>
                     <StackPanel x:Name="SignedOutPanel" Visibility="Collapsed">
@@ -366,12 +361,12 @@
                 </Grid>
             </PivotItem>
 
-            <!-- local music: songs on the phone and the sd card (PhoneMusicView, LocalMusic) -->
+            <!-- local music: songs on the phone and SD card -->
             <PivotItem Header="local music">
                 <local:PhoneMusicView x:Name="LocalView" />
             </PivotItem>
 
-            <!-- search: 318 px accent box with the search button inside on the right, recent searches below -->
+            <!-- search: pink box with a button, recent searches below -->
             <PivotItem Header="search">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -383,7 +378,7 @@
                                     QueryIcon="Find" TextChanged="SearchBox_TextChanged"
                                     QuerySubmitted="SearchBox_QuerySubmitted" FontSize="16">
                         <AutoSuggestBox.Resources>
-                            <!-- Lightweight styling: accent field at 0.7, white text, white border when focused -->
+                            <!-- pink box, white text, white border while typing -->
                             <SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource MixAccentColor}" Opacity="0.7" />
                             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource MixAccentColor}" Opacity="0.7" />
                             <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource MixAccentColor}" Opacity="1" />
@@ -435,7 +430,7 @@
             </PivotItem>
         </Pivot>
 
-        <!-- A newer version is out (Updates): tap for what's new, x hides it until the next daily check -->
+        <!-- New version note: tap to see what's new, x hides it until the next daily check -->
         <Grid x:Name="UpdateNote" Grid.Row="1" VerticalAlignment="Bottom" Height="58" Background="#FF2E2E2E"
               Visibility="Collapsed">
             <Grid.ColumnDefinitions>
@@ -456,7 +451,7 @@
                     VerticalAlignment="Center" Click="UpdateHide_Click" />
         </Grid>
 
-        <!-- First run only (Welcome): what "play me" does, and whether to look for music on the phone -->
+        <!-- First run only: explains "play me" and asks about music on the phone -->
         <Grid x:Name="WelcomePanel" Grid.RowSpan="2" Background="Black" Visibility="Collapsed">
             <ScrollViewer VerticalScrollBarVisibility="Hidden">
                 <StackPanel Margin="18,24,18,24">

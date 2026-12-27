@@ -9,10 +9,7 @@ using Windows.Web.Http;
 
 namespace MetroTunes.Core
 {
-    /// <summary>
-    /// Google sign-in (OAuth 2.0 device flow for a "TVs and Limited Input devices" client)
-    /// and the signed-in user's library through YouTube Data API v3.
-    /// </summary>
+    /// <summary>Google sign-in with a code, and the user's library through the YouTube Data API.</summary>
     public static class Google
     {
         private const string Scope = "https://www.googleapis.com/auth/youtube";
@@ -26,14 +23,14 @@ namespace MetroTunes.Core
         private const string IdKey = "g_client_id";
         private const string SecretKey = "g_client_secret";
 
-        // Access token lives only in memory; the refresh token is in the vault.
+        // The access token is only kept in memory. The refresh token is in the phone's password vault.
         private static string _accessToken;
         private static DateTimeOffset _accessExpiry = DateTimeOffset.MinValue;
         private static readonly SemaphoreSlim _lock = new SemaphoreSlim(1, 1);
 
         // ---------------------------------------------------------------- settings
 
-        /// <summary>The client typed in by the user if there is one, else the built-in client.</summary>
+        /// <summary>The user's own client if they typed one in, else the built-in one.</summary>
         public static string ClientId
         {
             get { return HasCustomClient ? GetSetting(IdKey) : GoogleClient.Id; }
@@ -46,10 +43,10 @@ namespace MetroTunes.Core
             set { SetSetting(SecretKey, value); }
         }
 
-        /// <summary>True when this build ships with its own OAuth client.</summary>
+        /// <summary>True when this build has a built-in Google client.</summary>
         public static bool HasBuiltInClient => GoogleClient.Exists;
 
-        /// <summary>True when the user typed in a client; id and secret only count as a pair.</summary>
+        /// <summary>True when the user typed in both the id and the secret.</summary>
         public static bool HasCustomClient =>
             !string.IsNullOrEmpty(GetSetting(IdKey)) && !string.IsNullOrEmpty(GetSetting(SecretKey));
 
@@ -80,7 +77,7 @@ namespace MetroTunes.Core
         {
             try
             {
-                // FindAllByResource throws (Element not found) when nothing is stored.
+                // FindAllByResource throws when nothing is saved.
                 var vault = new PasswordVault();
                 foreach (var c in vault.FindAllByResource(VaultResource))
                 {
@@ -102,7 +99,7 @@ namespace MetroTunes.Core
             }
             catch (Exception)
             {
-                // A leftover entry that ClearVault could not remove makes Add fail: retry once.
+                // An old entry that couldn't be removed makes Add fail: try once more.
                 ClearVault();
                 new PasswordVault().Add(new PasswordCredential(VaultResource, VaultUser, token));
             }
@@ -149,7 +146,7 @@ namespace MetroTunes.Core
             return dc;
         }
 
-        /// <summary>Polls the token endpoint until the user approves, declines or the code expires.</summary>
+        /// <summary>Keeps asking Google until the user says yes or no, or the code runs out.</summary>
         public static async Task FinishSignInAsync(DeviceCode dc, CancellationToken ct)
         {
             if (dc == null) throw new ArgumentNullException(nameof(dc));
@@ -195,7 +192,7 @@ namespace MetroTunes.Core
             var refresh = j.Str("refresh_token");
             if (string.IsNullOrEmpty(access)) throw new Exception("Sign-in failed.");
             if (string.IsNullOrEmpty(refresh))
-                // Google omits it when an older grant for this client is still active.
+                // Google leaves it out when an older sign-in is still valid.
                 throw new Exception("Google did not allow offline access. Remove this app at " +
                                     "myaccount.google.com/permissions, then sign in again.");
             await _lock.WaitAsync();
@@ -208,7 +205,7 @@ namespace MetroTunes.Core
             finally { _lock.Release(); }
         }
 
-        /// <summary>Best-effort revoke, then forget all tokens. Never throws.</summary>
+        /// <summary>Tells Google to end the sign-in, then forgets all tokens. Never throws.</summary>
         public static async Task SignOutAsync()
         {
             var refresh = ReadRefreshToken();
@@ -216,7 +213,7 @@ namespace MetroTunes.Core
             {
                 try
                 {
-                    // Token goes in the POST body, never the URL.
+                    // The token goes in the body, never in the URL.
                     using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
                         await Http.SendAsync(HttpMethod.Post, RevokeUrl, Http.Form("token", refresh), null, cts.Token);
                 }
@@ -227,7 +224,7 @@ namespace MetroTunes.Core
             finally { _lock.Release(); }
         }
 
-        /// <summary>Returns a valid access token, refreshing when less than 5 minutes remain.</summary>
+        /// <summary>A working access token. Gets a new one when less than 5 minutes are left.</summary>
         public static async Task<string> AccessTokenAsync()
         {
             await _lock.WaitAsync();
@@ -241,7 +238,7 @@ namespace MetroTunes.Core
                 if (!IsConfigured) throw new Exception("Enter the client ID and secret first.");
 
                 JsonObject j;
-                // Bounded, because _lock is held: a hung request must not block every API call.
+                // Has a time limit, because every other API call waits for this one.
                 using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
                 {
                     try
@@ -261,7 +258,7 @@ namespace MetroTunes.Core
                 var err = OAuthError(j);
                 if (err == "invalid_grant")
                 {
-                    // Revoked or expired refresh token: drop it so SignedIn turns false.
+                    // The refresh token no longer works: drop it, so the user shows as signed out.
                     ClearAll();
                     throw new Exception("Signed out. Sign in again.");
                 }
@@ -269,8 +266,7 @@ namespace MetroTunes.Core
 
                 var access = j.Str("access_token");
                 if (string.IsNullOrEmpty(access)) throw new Exception("Could not refresh sign-in.");
-                // Google may rotate the refresh token; store it before committing the new
-                // access token, so a vault failure leaves the old state intact.
+                // Google may send a new refresh token. Save it first, so nothing changes if saving fails.
                 var newRefresh = j.Str("refresh_token");
                 if (!string.IsNullOrEmpty(newRefresh) && newRefresh != refresh) SaveRefreshToken(newRefresh);
                 _accessToken = access;
@@ -286,14 +282,14 @@ namespace MetroTunes.Core
         private const string MusicCategory = "10";   // YouTube's id for the Music category
         private const int MaxLikedPages = 20;        // 1000 likes, for lists that are mostly videos
 
-        /// <summary>Leave likes that are not music out of the liked songs. On by default.</summary>
+        /// <summary>Leave liked videos that aren't music out of the liked songs. On by default.</summary>
         public static bool LikedMusicOnly
         {
             get { return !(ApplicationData.Current.LocalSettings.Values[MusicOnlyKey] is bool b) || b; }
             set { ApplicationData.Current.LocalSettings.Values[MusicOnlyKey] = value; }
         }
 
-        /// <summary>The newest likes. The category is picked by the uploader, so the odd one is wrong.</summary>
+        /// <summary>The newest likes. Uploaders pick the category themselves, so some are wrong.</summary>
         public static async Task<List<Track>> LikedSongsAsync(int max = 200)
         {
             var list = new List<Track>();
@@ -302,7 +298,7 @@ namespace MetroTunes.Core
             int pages = 0;
             do
             {
-                // Some of a page is dropped when filtering, so ask for full pages then.
+                // Filtering drops some songs, so ask for full pages.
                 var url = Api + "videos?part=snippet,contentDetails&myRating=like&maxResults="
                           + PageSize(musicOnly ? 50 : max - list.Count) + PageParam(page);
                 var j = await ApiAsync(HttpMethod.Get, url);
@@ -349,7 +345,7 @@ namespace MetroTunes.Core
                     });
                 }
                 page = j.Str("nextPageToken");
-            } while (page != null && list.Count < 1000); // hard stop against runaway paging
+            } while (page != null && list.Count < 1000); // stop at some point, whatever happens
             return list;
         }
 
@@ -388,7 +384,7 @@ namespace MetroTunes.Core
                         Title = title,
                         Artist = StripTopic(it.Str("snippet", "videoOwnerChannelTitle")),
                         ThumbUrl = Thumb(it.At("snippet")),
-                        Duration = 0, // playlistItems carries no duration
+                        Duration = 0, // the reply has no length
                     });
                 }
                 page = j.Str("nextPageToken");
@@ -399,7 +395,7 @@ namespace MetroTunes.Core
             return col;
         }
 
-        /// <summary>rating: "like", "dislike" or "none". Success is HTTP 204 with an empty body.</summary>
+        /// <summary>rating: "like", "dislike" or "none". On success the reply is empty (204).</summary>
         public static async Task RateAsync(string videoId, string rating)
         {
             if (string.IsNullOrEmpty(videoId)) throw new ArgumentNullException(nameof(videoId));
@@ -413,9 +409,8 @@ namespace MetroTunes.Core
         // ---------------------------------------------------------------- helpers
 
         /// <summary>
-        /// Data API call with a bearer token. On HTTP 401 the cached access token is dropped
-        /// and the call is retried once with a fresh one. bodyFactory makes a new body per
-        /// attempt (HTTP content can't be sent twice).
+        /// Calls the API with the access token. If Google refuses it (401), tries once more with a new one.
+        /// bodyFactory makes a new body for each try, because one can't be sent twice.
         /// </summary>
         private static async Task<JsonObject> ApiAsync(HttpMethod method, string url, Func<IHttpContent> bodyFactory = null)
         {
@@ -440,17 +435,17 @@ namespace MetroTunes.Core
                 if (err == null) return j;
                 if (status == 401 && attempt == 0)
                 {
-                    // Token rejected (e.g. revoked elsewhere): refresh and retry once.
+                    // Token refused: get a new one and try once more.
                     await DropAccessTokenAsync(token);
                     continue;
                 }
-                // Data API errors are {"error": {"code": 403, "message": "..."}}.
+                // API errors look like {"error": {"code": 403, "message": "..."}}.
                 var msg = err.ValueType == JsonValueType.Object ? err.Str("message") : j.Str("error_description");
                 throw new Exception(string.IsNullOrEmpty(msg) ? "YouTube request failed." : msg);
             }
         }
 
-        /// <summary>Forgets the access token, unless another call already replaced it.</summary>
+        /// <summary>Forgets the access token, unless there is already a newer one.</summary>
         private static async Task DropAccessTokenAsync(string rejected)
         {
             await _lock.WaitAsync();
@@ -476,7 +471,7 @@ namespace MetroTunes.Core
             throw new Exception(string.IsNullOrEmpty(desc) ? fallback : desc);
         }
 
-        /// <summary>Reads an integer field directly (avoids culture issues of ToString/Parse).</summary>
+        /// <summary>Reads a whole number, the same way in every language.</summary>
         private static int Num(JsonObject o, string key, int fallback)
         {
             var v = o?.At(key);
@@ -502,7 +497,7 @@ namespace MetroTunes.Core
             return s;
         }
 
-        /// <summary>Best thumbnail from snippet.thumbnails: high, then medium, then default.</summary>
+        /// <summary>Best thumbnail: high, then medium, then default.</summary>
         private static string Thumb(IJsonValue snippet)
         {
             if (snippet == null) return null;
@@ -511,7 +506,7 @@ namespace MetroTunes.Core
                    ?? snippet.Str("thumbnails", "default", "url");
         }
 
-        /// <summary>Parses ISO-8601 durations such as "PT1H2M3S" or "P1DT5M" into seconds; 0 if invalid.</summary>
+        /// <summary>Turns a length like "PT1H2M3S" into seconds. 0 if it isn't valid.</summary>
         internal static int ParseDuration(string s)
         {
             if (string.IsNullOrEmpty(s) || s[0] != 'P') return 0;
@@ -523,7 +518,7 @@ namespace MetroTunes.Core
                 if (c >= '0' && c <= '9') { n = n * 10 + (c - '0'); haveDigits = true; continue; }
                 if (c == '.' || c == ',')
                 {
-                    // Fractional seconds: skip the digits, keep the whole part.
+                    // Skip the part after the dot.
                     while (i + 1 < s.Length && char.IsDigit(s[i + 1])) i++;
                     continue;
                 }

@@ -7,7 +7,7 @@
     Background="Black">
 
     <Page.Resources>
-        <!-- Track row: small play circle, title, artist, duration (WP8 100 px row) -->
+        <!-- Song row: play circle, title, artist, length -->
         <DataTemplate x:Key="TrackRow" x:DataType="core:Track">
             <Grid MinHeight="66" Margin="0,0,6,4">
                 <Grid.ColumnDefinitions>
@@ -29,7 +29,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Contributing artist tile: square picture with the name under it (WP8 207 px) -->
+        <!-- Artist: square picture with the name below -->
         <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
             <StackPanel Width="155" Margin="0,0,13.5,18">
                 <Grid Width="155" Height="155" Background="{StaticResource MixAccentBrush}">
@@ -64,7 +64,7 @@
                             </ItemsPanelTemplate>
                         </ListView.ItemsPanel>
                         <ListView.Header>
-                            <!-- Product panel: 150 px packshot, name, play / shuffle (WP8 200 px) -->
+                            <!-- Top part: cover, name, play / shuffle -->
                             <Grid x:Name="HeaderPanel" Margin="0,0,0,12" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />

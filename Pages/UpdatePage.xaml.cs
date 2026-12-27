@@ -11,12 +11,12 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>What a newer version brings, and a button that saves its files. Parameter: the Release.</summary>
+    /// <summary>What's new in a version, and a button that saves its files. Parameter: the Release.</summary>
     public sealed partial class UpdatePage : Page
     {
         private Release _release;
         private CancellationTokenSource _cts;
-        private StorageFolder _folder;      // where the files are, once saved: the button opens it then
+        private StorageFolder _folder;      // where the files are once saved; the button then opens it
 
         public UpdatePage()
         {

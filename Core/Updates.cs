@@ -29,7 +29,7 @@ namespace MetroTunes.Core
         public Version Version;
         public string PageUrl;
         public DateTimeOffset? Date;
-        /// <summary>The "What's new" list of the release notes, as plain text.</summary>
+        /// <summary>The "What's new" list as plain text.</summary>
         public readonly List<string> Changes = new List<string>();
         public readonly List<ReleaseFile> Files = new List<ReleaseFile>();
 
@@ -38,9 +38,8 @@ namespace MetroTunes.Core
     }
 
     /// <summary>
-    /// Looks for a newer MetroTunes on GitHub, at most once a day, and saves its files to the Downloads
-    /// folder. Installing them is up to the user: an app cannot install a package on Windows 10 Mobile
-    /// without a restricted capability.
+    /// Looks for a new version on GitHub, at most once a day, and saves its files to Downloads. The user
+    /// installs it: Windows 10 Mobile doesn't let a normal app do that.
     /// </summary>
     public static class Updates
     {
@@ -54,7 +53,7 @@ namespace MetroTunes.Core
 
         private static IDictionary<string, object> Settings => ApplicationData.Current.LocalSettings.Values;
 
-        /// <summary>This app's version, without the revision that only test builds use.</summary>
+        /// <summary>This app's version, without the last number (only test builds use it).</summary>
         public static Version Installed
         {
             get
@@ -64,29 +63,29 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>Look by itself and show a note on home. On by default.</summary>
+        /// <summary>Look for updates and show a note on home. On by default.</summary>
         public static bool Enabled
         {
             get { return !(Read(EnabledKey) is bool b) || b; }
             set { Settings[EnabledKey] = value; }
         }
 
-        /// <summary>No more notes about this version; a newer one shows again.</summary>
+        /// <summary>Hide notes about this version. A newer one shows again.</summary>
         public static void Skip(Release r) => Settings[SkipKey] = r.Name;
 
         /// <summary>No note until the next daily check.</summary>
         public static void Hide() => Settings[HiddenKey] = true;
 
         /// <summary>
-        /// The release to show on home, or null. Asks GitHub when the last answer is a day old, else
-        /// uses that answer. Stays quiet when it can't reach GitHub.
+        /// The release to show on home, or null. Asks GitHub once a day and says nothing if it can't be
+        /// reached.
         /// </summary>
         public static async Task<Release> PendingAsync()
         {
             if (!Enabled) return null;
             Release r = null;
             var now = DateTimeOffset.UtcNow;
-            // Abs: a clock that was set back must not stop the checks.
+            // Abs: still works if the clock was set back.
             bool due = !(Read(CheckedKey) is DateTimeOffset at) || (now - at).Duration() >= Every;
             if (due && (now - _tried).Duration() >= RetryAfter)
             {
@@ -156,7 +155,7 @@ namespace MetroTunes.Core
             return r;
         }
 
-        /// <summary>The list items under the "What's new" heading, without Markdown marks.</summary>
+        /// <summary>The list under "What's new", without Markdown marks.</summary>
         private static List<string> ChangesIn(string body)
         {
             var list = new List<string>();
@@ -185,9 +184,8 @@ namespace MetroTunes.Core
             Regex.Replace(s, @"\[([^\]]*)\]\([^)]*\)", "$1").Replace("**", "").Replace("`", "").Trim();
 
         /// <summary>
-        /// Saves every file of the release to a folder named after the version, in Downloads, and returns
-        /// that folder. Each file is checked against the size and SHA-256 that GitHub lists for it before
-        /// it is written.
+        /// Saves the release's files to their own folder in Downloads and returns it. Each file's size and
+        /// SHA-256 must match GitHub's.
         /// </summary>
         public static async Task<StorageFolder> DownloadAsync(Release r, Action<int> starting, CancellationToken ct)
         {
@@ -208,7 +206,7 @@ namespace MetroTunes.Core
             return folder;
         }
 
-        /// <summary>The folder with every file of the release from an earlier download, or null.</summary>
+        /// <summary>The folder with the files if already downloaded, or null.</summary>
         public static async Task<StorageFolder> SavedAsync(Release r)
         {
             var folder = await KnownFolderAsync(r);
@@ -230,7 +228,7 @@ namespace MetroTunes.Core
             catch (Exception e) { Debug.WriteLine("updates: " + e.Message); return null; }   // deleted since
         }
 
-        /// <summary>The version's folder: the one of an earlier try if it is still there, else a new one.</summary>
+        /// <summary>This version's folder. Makes one if it isn't there.</summary>
         private static async Task<StorageFolder> FolderAsync(Release r)
         {
             var folder = await KnownFolderAsync(r);

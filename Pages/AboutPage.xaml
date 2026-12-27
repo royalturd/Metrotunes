@@ -5,7 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- Ours, not MixRadio's: the version, updates and the error log. Reached from settings. -->
+    <!-- Version, updates and the error log. Opened from settings. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

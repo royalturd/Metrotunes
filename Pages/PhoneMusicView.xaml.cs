@@ -12,7 +12,7 @@ using Windows.UI.Xaml.Input;
 
 namespace MetroTunes
 {
-    /// <summary>What a PhoneMusicView shows: everything (null), or one artist, album or folder.</summary>
+    /// <summary>What to show: everything (null), or one artist, album or folder.</summary>
     public sealed class PhoneArgs
     {
         public string Kind;    // "artist", "album", "folder"
@@ -20,7 +20,7 @@ namespace MetroTunes
         public string Title;
     }
 
-    /// <summary>A row in PhoneMusicView: a song, an artist, an album or a folder.</summary>
+    /// <summary>One row: a song, artist, album or folder.</summary>
     public sealed class PhoneRow
     {
         public string Title { get; set; }
@@ -36,9 +36,8 @@ namespace MetroTunes
     }
 
     /// <summary>
-    /// Songs on the phone (LocalMusic): songs, artists, albums and a folder browser, with shuffle,
-    /// "open file" and rescan. Home's "local music" section shows all of it; PhoneMusicPage shows one
-    /// artist, album or folder. Lists rebuild when LocalMusic changes (new files, matches).
+    /// Songs on the phone: songs, artists, albums and folders, with shuffle, "open file" and rescan. Home
+    /// shows all of it, PhoneMusicPage shows one part. Updates when the music changes.
     /// </summary>
     public sealed partial class PhoneMusicView : UserControl
     {
@@ -64,7 +63,7 @@ namespace MetroTunes
             };
         }
 
-        /// <summary>Set before the view loads: one artist, album or folder instead of everything.</summary>
+        /// <summary>Set before loading: one artist, album or folder instead of everything.</summary>
         public PhoneArgs Args { get { return _args; } set { _args = value; } }
 
         private void Setup()
@@ -172,14 +171,14 @@ namespace MetroTunes
                 }).ToList();
         }
 
-        /// <summary>Folder browser: subfolders that hold music somewhere below, then the songs here.</summary>
+        /// <summary>Folders with music in them, then the songs in this folder.</summary>
         private void FillFolder(List<LocalSong> all, string folder)
         {
             var rows = new List<PhoneRow>();
             _folderSongs = new List<LocalSong>();
             if (folder == null)
             {
-                // top level: phone storage, sd card, anything else (opened files)
+                // top level: phone, SD card, opened files
                 foreach (var g in all.GroupBy(s => RootOf(s.Path), StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
                     rows.Add(FolderRow(g.Key, RootName(g.Key), g.Count()));
             }
@@ -240,12 +239,12 @@ namespace MetroTunes
         private void Play(List<LocalSong> songs, int start, bool shuffle = false)
         {
             if (songs.Count == 0) return;
-            // an album or folder in order stays gapless (no crossfade)
+            // albums and folders play without gaps or crossfade
             bool inOrder = _args != null && (_args.Kind == "album" || _args.Kind == "folder");
             Player.Instance.Play(songs.Select(s => s.ToTrack()).ToList(), start, shuffle, inOrder);
         }
 
-        /// <summary>The songs the play and shuffle links act on.</summary>
+        /// <summary>The songs that play and shuffle use.</summary>
         private List<LocalSong> Current() =>
             _args != null && _args.Kind == "folder" ? Under(LocalMusic.Songs(), _args.Key) : _songs;
 
@@ -300,7 +299,7 @@ namespace MetroTunes
             }
         }
 
-        /// <summary>Press and hold a song: undo or redo its YouTube Music match.</summary>
+        /// <summary>Hold a song: undo or redo its YouTube Music match.</summary>
         private void Row_RightTapped(object sender, RightTappedRoutedEventArgs e)
         {
             var fe = e.OriginalSource as FrameworkElement;

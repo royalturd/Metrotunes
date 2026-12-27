@@ -4,10 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:MetroTunes">
 
-    <!-- The account section of the settings page: sign in (QR code), sign out, own google client -->
+    <!-- Account part of settings: sign in, sign out, own Google client -->
     <StackPanel>
         <ProgressBar x:Name="Busy" IsIndeterminate="True" Visibility="Collapsed" />
-        <!-- 1. OAuth client entry (first run, or "change client") -->
+        <!-- 1. Enter a Google client (first time, or "change client") -->
         <StackPanel x:Name="ClientPanel" Visibility="Collapsed">
             <TextBlock Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None"
                        Text="signing in is optional: without it you can still search, play mixes and stream everything. to use your liked songs and playlists, bring your own google client: in google cloud console enable youtube data api v3, create an oauth client of type 'tvs and limited input devices', and enter its id and secret here. they stay on this phone." />
@@ -34,7 +34,7 @@
 
         <!-- 3. Device code -->
         <StackPanel x:Name="CodePanel" Visibility="Collapsed">
-            <!-- QR of the verification page: scan it with another phone instead of typing the address -->
+            <!-- QR code of the sign-in page, to scan with another phone -->
             <StackPanel x:Name="QrPanel" Visibility="Collapsed" Margin="0,0,0,18">
                 <TextBlock Style="{StaticResource NormalText}" TextWrapping="Wrap" TextTrimming="None"
                            Text="1. scan this with the camera on another device" />

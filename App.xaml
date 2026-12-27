@@ -4,17 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     RequestedTheme="Dark">
     <Application.Resources>
-        <!--
-            Layout follows the classic Windows Phone 8 music app look (panorama "play" hub,
-            accent tiles, uppercase title bar, big Segoe light pivot headers). WP8 sizes were
-            authored for a 480 px wide screen; UWP phones are ~360 effective px wide, so every
-            size below is the WP8 value x 0.75.
-        -->
+        <!-- Looks like the old Windows Phone 8 music app. Its sizes were made for a 480 px wide
+             screen; here the screen is 360 px wide, so every size is x0.75. -->
 
-        <!-- Colours: app accent is the pink #FF2E80, not the phone accent -->
+        <!-- Our own pink, not the phone's accent color -->
         <Color x:Key="MixAccentColor">#FFFF2E80</Color>
         <SolidColorBrush x:Key="MixAccentBrush" Color="{StaticResource MixAccentColor}" />
-        <!-- Override the system accent so stock controls (progress, slider, focus) use it too -->
+        <!-- Makes the system controls pink too (progress, slider, focus) -->
         <Color x:Key="SystemAccentColor">#FFFF2E80</Color>
         <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#FFFF2E80" />
         <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#FFFF2E80" />
@@ -29,7 +25,7 @@
         <SolidColorBrush x:Key="TitleBarBrush" Color="#4D303030" />
 
         <!-- Fonts -->
-        <!-- Segoe WP first (phone), Segoe UI as the fallback elsewhere -->
+        <!-- Segoe WP on the phone, Segoe UI elsewhere -->
         <FontFamily x:Key="FontNormal">Segoe WP, Segoe UI</FontFamily>
         <FontFamily x:Key="FontLight">Segoe WP Light, Segoe UI Light</FontFamily>
         <FontFamily x:Key="FontSemiLight">Segoe WP SemiLight, Segoe UI Semilight</FontFamily>
@@ -64,7 +60,7 @@
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeLarge}" />
         </Style>
-        <!-- MixRadio theme.xaml: NormalSubtleText, NormalBoldText, MediumText -->
+        <!-- Small gray, small bold and medium text -->
         <Style x:Key="NormalSubtleText" TargetType="TextBlock" BasedOn="{StaticResource SubtleText}" />
         <Style x:Key="NormalBoldText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
             <Setter Property="FontFamily" Value="{StaticResource FontBold}" />
@@ -73,7 +69,7 @@
         <Style x:Key="MediumText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
             <Setter Property="FontSize" Value="{StaticResource FontSizeMedium}" />
         </Style>
-        <!-- MixRadio LargeBoldText is Segoe WP Bold (theme.xaml:137) -->
+        <!-- Large bold text -->
         <Style x:Key="LargeBoldText" TargetType="TextBlock" BasedOn="{StaticResource NormalText}">
             <Setter Property="FontFamily" Value="{StaticResource FontBold}" />
             <Setter Property="FontWeight" Value="Bold" />
@@ -83,13 +79,13 @@
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeExtraLarge}" />
         </Style>
-        <!-- MixRadio TitleText is SemiLight 72 (theme.xaml:156) -->
+        <!-- Big thin title -->
         <Style x:Key="TitleText" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource FontSemiLight}" />
             <Setter Property="FontSize" Value="{StaticResource FontSizeHuge}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
-        <!-- Settings-like pages: section heading in the accent, and the small print under a setting -->
+        <!-- Settings pages: pink heading, and the small text under a setting -->
         <Style x:Key="SectionText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MixAccentBrush}" />
             <Setter Property="FontSize" Value="12" />
@@ -132,10 +128,10 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <!-- WP8-style application bar: minimized, chrome colour at 0.7 -->
+        <!-- Bottom bar: small and see-through -->
         <SolidColorBrush x:Key="AppBarBrush" Color="#FF161616" />
 
-        <!-- Header for a pivot nested inside a hub item -->
+        <!-- Header for a pivot inside a home section -->
         <DataTemplate x:Key="SubPivotHeader">
             <TextBlock Text="{Binding}" FontFamily="{StaticResource FontSemiLight}" FontSize="24" />
         </DataTemplate>
@@ -145,7 +141,7 @@
             <TextBlock Text="{Binding}" FontFamily="{StaticResource FontLight}" FontSize="40" />
         </DataTemplate>
 
-        <!-- Flat button with tilt on press (accent background by default) -->
+        <!-- Flat button that tilts when pressed, pink by default -->
         <Style x:Key="TileButton" TargetType="Button">
             <Setter Property="Background" Value="{StaticResource MixAccentBrush}" />
             <Setter Property="Foreground" Value="White" />
@@ -157,15 +153,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <!-- MixRadio press: the tile shrinks to 96% about its centre while held
-                             (its tilt effect uses 0.96 for tiles under 180 px; all ours are). -->
+                        <!-- The tile shrinks to 96% while pressed -->
                         <Grid x:Name="Root" Background="{TemplateBinding Background}" RenderTransformOrigin="0.5,0.5">
                             <Grid.RenderTransform>
                                 <ScaleTransform x:Name="Press" />
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <!-- Tilts when pressed, eases back when let go -->
                                     <VisualStateGroup.Transitions>
                                         <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
                                             <VisualTransition.GeneratedEasingFunction>
@@ -208,7 +203,7 @@
             </Setter>
         </Style>
 
-        <!-- Square accent tile (WP8 168 px) -->
+        <!-- Square pink tile -->
         <Style x:Key="MenuTile" TargetType="Button" BasedOn="{StaticResource TileButton}">
             <Setter Property="Width" Value="126" />
             <Setter Property="Height" Value="126" />
@@ -235,7 +230,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
 
-        <!-- Circled transport button (WP8 82 px circle in a 120x82 cell) -->
+        <!-- Round player button -->
         <Style x:Key="RoundButton" TargetType="Button">
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Width" Value="90" />
@@ -248,7 +243,7 @@
                         <Grid x:Name="Root" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <!-- Tilts when pressed, eases back when let go -->
                                     <VisualStateGroup.Transitions>
                                         <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
                                             <VisualTransition.GeneratedEasingFunction>
@@ -291,12 +286,7 @@
             </Setter>
         </Style>
 
-        <!--
-            MixRadio player transport button (theme.xaml:944 PlayerButtonStyle 120x82 and the
-            Player*ButtonTemplate family at :966-1330): an 82 px cell with a 58 px circle inset 12,
-            black 0.2 fill, 3 px white ring, accent fill while pressed, 0.5 opacity when disabled.
-            The icon is the button content. Scaled x0.75.
-        -->
+        <!-- Player button: white ring, pink while pressed, faded when disabled. The icon is the button's content. -->
         <Style x:Key="PlayerButton" TargetType="Button">
             <Setter Property="Width" Value="90" />
             <Setter Property="Height" Value="61.5" />
@@ -312,7 +302,7 @@
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <!-- Tilts when pressed, eases back when let go -->
                                     <VisualStateGroup.Transitions>
                                         <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
                                             <VisualTransition.GeneratedEasingFunction>
@@ -354,11 +344,7 @@
             </Setter>
         </Style>
 
-        <!--
-            MixRadio player side toggle (theme.xaml:951 PlayerToggleButtonStyle 72x72 and
-            PlayerShuffleButtonTemplate :1486 / PlayerRepeatButtonTemplate :1604): 48 px circle inset 12,
-            black 0.2 fill, 3 px white ring, accent fill when checked or pressed. Scaled x0.75.
-        -->
+        <!-- Player on/off button: white ring, pink when on or pressed -->
         <Style x:Key="PlayerToggle" TargetType="ToggleButton">
             <Setter Property="Width" Value="54" />
             <Setter Property="Height" Value="54" />
@@ -375,7 +361,7 @@
                             </Grid.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <!-- Tilts when pressed, eases back when let go -->
                                     <VisualStateGroup.Transitions>
                                         <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
                                             <VisualTransition.GeneratedEasingFunction>
@@ -448,10 +434,7 @@
             </Setter>
         </Style>
 
-        <!--
-            MixRadio thumbs up / down button (uicontrols\updowncontrol.xaml:20): 12 px padding around a
-            44 px circle. The circle, ring and thumb are drawn in the content. Scaled x0.75.
-        -->
+        <!-- Thumbs up / down button. The circle and thumb are drawn in its content. -->
         <Style x:Key="UpDownButton" TargetType="Button">
             <Setter Property="UseSystemFocusVisuals" Value="False" />
             <Setter Property="Template">
@@ -463,7 +446,7 @@
                             </Border.RenderTransform>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <!-- Metro tilt: presses in at once, eases back out on release (compositor-run). -->
+                                    <!-- Tilts when pressed, eases back when let go -->
                                     <VisualStateGroup.Transitions>
                                         <VisualTransition From="Pressed" GeneratedDuration="0:0:0.18">
                                             <VisualTransition.GeneratedEasingFunction>
@@ -499,11 +482,8 @@
             </Setter>
         </Style>
 
-        <!--
-            Metro feather: list and grid items slide in from the right one after another when a
-            list first shows (EntranceThemeTransition, compositor-run). The rest are the system's
-            defaults, so adding, removing and reordering keep their usual animations.
-        -->
+        <!-- List items slide in one after another when a list first shows. The rest are the system's
+             usual animations. -->
         <Style TargetType="ListView">
             <Setter Property="ItemContainerTransitions">
                 <Setter.Value>
@@ -529,7 +509,7 @@
             </Setter>
         </Style>
 
-        <!-- List containers without padding; ListViewItemPresenter keeps the press tilt -->
+        <!-- List items without padding, still tilting when pressed -->
         <Style x:Key="PlainListItem" TargetType="ListViewItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />

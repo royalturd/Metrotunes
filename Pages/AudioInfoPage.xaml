@@ -5,14 +5,9 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!--
-        Audio info (ours, not MixRadio's): where the sound goes, from the YouTube stream through the
-        Windows decoder and mixer to the output device, read-only (choosing a device broke playback on Windows 10 Mobile, see Player.AudioDevice).
-        Everything shown is read from the phone or the stream reply; values read directly carry a
-        VERIFIED tag. Motion: rows feather in, the signal path draws down and its dots pop in, and a
-        pulse runs down the app's part of the path while music plays. All of it animates only
-        transforms and opacity, so it runs on the compositor at 60 fps.
-    -->
+    <!-- Shows the way the sound takes, from YouTube to the speaker or headset. Look only: picking a
+         device broke playback on Windows 10 Mobile (see Player.AudioDevice). VERIFIED means the value was
+         read directly. -->
     <Page.Resources>
         <Style x:Key="SectionHead" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource FontSemiBold}" />
@@ -83,8 +78,7 @@
                 </Border>
 
                 <TextBlock Text="SIGNAL PATH" Style="{StaticResource SectionHead}" />
-                <!-- Rail and dots on the left, steps on the right. Steps are 48 px apart; dot centres
-                     at 9 px into each step. The pink part covers what this app controls. -->
+                <!-- Line and dots on the left, steps on the right, 48 px apart. Pink is the part this app controls. -->
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="27" />
@@ -104,7 +98,7 @@
                         <Grid.Clip>
                             <RectangleGeometry Rect="-3,0,8,48" />
                         </Grid.Clip>
-                        <!-- the pulse: a soft white highlight running down the pink line -->
+                        <!-- soft white light that runs down the pink line -->
                         <Rectangle x:Name="Pulse" Width="5" Height="18" RadiusX="2.5" RadiusY="2.5" Margin="-1.5,0,-1.5,0"
                                    VerticalAlignment="Top" Opacity="0">
                             <Rectangle.Fill>

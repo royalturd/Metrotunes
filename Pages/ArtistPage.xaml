@@ -11,7 +11,7 @@
             <ItemsWrapGrid Orientation="Horizontal" />
         </ItemsPanelTemplate>
 
-        <!-- Top song row: 90 px packshot, bold name, album/artist (WP8 120 px) -->
+        <!-- Song row: cover, bold name, album or artist -->
         <DataTemplate x:Key="SongRow" x:DataType="core:Track">
             <Grid Height="90" Margin="0,0,0,9">
                 <Grid.ColumnDefinitions>
@@ -45,7 +45,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Similar artist tile: square picture with the name under it (WP8 207 px) -->
+        <!-- Similar artist: square picture with the name below -->
         <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
             <StackPanel Width="155" Margin="0,0,13.5,18">
                 <Grid Width="155" Height="155" Background="{StaticResource MixAccentBrush}">
@@ -66,11 +66,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Artist picture behind everything at 0.3 -->
+        <!-- Artist picture behind everything, faint -->
         <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3" IsHitTestVisible="False" />
 
-        <!-- MixRadio puts the artist name, in capitals, only in the title bar (storeartistdrilldown.xaml:
-             TitleBar.Text = MoreInfo.ArtistName); the pivot starts under it. -->
+        <!-- The artist's name is only in the top bar -->
         <local:TopBar x:Name="Bar" />
 
         <ProgressBar x:Name="Progress" Grid.Row="1" IsIndeterminate="True" VerticalAlignment="Top" Visibility="Collapsed" />
@@ -113,7 +112,7 @@
                                Visibility="Collapsed" />
                 </Grid>
             </PivotItem>
-            <!-- albums, singles, similar artists (and any other shelf) are added in code -->
+            <!-- albums, singles, similar artists and others are added in code -->
         </Pivot>
     </Grid>
 </Page>

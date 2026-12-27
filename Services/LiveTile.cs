@@ -8,10 +8,8 @@ using Windows.UI.Notifications;
 namespace MetroTunes.Services
 {
     /// <summary>
-    /// Start-screen tile showing the track that is playing, like MixRadio's tile: the album art
-    /// fills the tile, with the title and artist on top. The tile keeps the last track after the
-    /// app closes. Uses adaptive tile XML (Windows 10, works on 15063 Mobile).
-    /// Remote tile images must be at most 1024x1024 and 200 KB; the 544 px JPEG thumbnails fit.
+    /// Start tile with the current song: cover, title and artist. Keeps the last song after the app closes.
+    /// Tile pictures may be at most 1024x1024 and 200 KB.
     /// </summary>
     public static class LiveTile
     {
@@ -73,7 +71,7 @@ namespace MetroTunes.Services
                     case '\'': b.Append("&apos;"); break;
                     case '"': b.Append("&quot;"); break;
                     default:
-                        // Drop characters XML 1.0 forbids (control chars other than tab/newline).
+                        // Remove characters that XML doesn't allow.
                         if (c >= 0x20 || c == '\t' || c == '\n' || c == '\r') b.Append(c);
                         break;
                 }

@@ -5,8 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- Every setting on one page, reached from home's app bar: account, audio, player, local music.
-         The audio part is MixRadio's audio settings (pages\settings\audiosettings.xaml). -->
+    <!-- All settings on one page: account, audio, player, local music -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

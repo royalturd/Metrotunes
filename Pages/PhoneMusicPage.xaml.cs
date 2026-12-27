@@ -3,7 +3,7 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>One artist, album or folder of the phone's music. Parameter: PhoneArgs.</summary>
+    /// <summary>One artist, album or folder on the phone. Parameter: PhoneArgs.</summary>
     public sealed partial class PhoneMusicPage : Page
     {
         public PhoneMusicPage()

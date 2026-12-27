@@ -5,7 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- Ours, not MixRadio's: "your year in music", from what this phone played (Core\PlayHistory.cs) -->
+    <!-- "your year in music", from what was played on this phone -->
     <Page.Resources>
         <DataTemplate x:Key="RankRow" x:DataType="local:YearRow">
             <Grid Height="63">

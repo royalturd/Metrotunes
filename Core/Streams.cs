@@ -7,16 +7,9 @@ using Windows.Web.Http;
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// Resolves a video id to a direct audio URL through InnerTube "player" clients that
-    /// return plain (non-ciphered) stream URLs, so no JavaScript deciphering is needed.
-    /// Client values are copied from yt-dlp extractor/youtube/_base.py INNERTUBE_CLIENTS.
-    ///
-    /// Tested 2026-12-14 against live YouTube: VISIONOS and ANDROID_VR both return itag 140
-    /// URLs, but only when visitorData is sent; without it the reply is LOGIN_REQUIRED
-    /// ("Sign in to confirm you're not a bot"). The URLs served HTTP 200/206 to any
-    /// User-Agent (phone browser, NSPlayer, none), so Windows.Media can fetch them directly
-    /// (MediaBinder -> args.SetUri). If that ever starts failing with HTTP 403, the fallback
-    /// is to download through Http.Client and use MediaSource.CreateFromStream.
+    /// Finds the audio link for a song. Asks YouTube as apps that get plain links (VISIONOS, ANDROID_VR),
+    /// with values from yt-dlp. Needs the visitor id; without it YouTube replies LOGIN_REQUIRED. Windows'
+    /// player opens the links by itself (tested 2026-12-14).
     /// </summary>
     public static class Streams
     {
@@ -72,10 +65,7 @@ namespace MetroTunes.Core
         private static readonly object Gate = new object();
         private static readonly Dictionary<string, Entry> Cache = new Dictionary<string, Entry>();
 
-        /// <summary>
-        /// Returns a direct HTTPS URL to an AAC/M4A audio stream (itag 140 preferred, else the
-        /// highest-bitrate audio/mp4). Cached per videoId until the URL's "expire" minus 5 min.
-        /// </summary>
+        /// <summary>A link to the song's audio (AAC). Kept until 5 minutes before it runs out.</summary>
         public static async Task<Uri> ResolveAsync(string videoId)
         {
             if (!MusicParser.IsVideoId(videoId)) throw new ArgumentException("Invalid video id", nameof(videoId));
@@ -99,7 +89,7 @@ namespace MetroTunes.Core
 
             string last = "no player client returned a stream";
             string tried = "";
-            int refused = 0;   // clients that say YouTube no longer has the song
+            int refused = 0;   // clients that say the song is gone from YouTube
             foreach (var c in Clients)
             {
                 try
@@ -109,7 +99,7 @@ namespace MetroTunes.Core
                     var status = reply.Str("playabilityStatus", "status");
                     if (status == "LOGIN_REQUIRED" && c == Clients[0] && await Music.RenewVisitorAsync(visitor))
                     {
-                        // "Sign in to confirm you're not a bot": the visitor id was refused, not the song.
+                        // YouTube refused the visitor id, not the song.
                         MetroTunes.ErrorLog.Note("streams: visitor id refused, trying a new one");
                         visitor = Music.VisitorData;
                         reply = await PostPlayerAsync(c, videoId);
@@ -129,9 +119,8 @@ namespace MetroTunes.Core
                         continue;
                     }
                     var uri = new Uri(url);
-                    // YouTube gives some visitor ids (about 3 in 10, seen 2026-12-25) links that stop with a
-                    // 403 after the start of the song. An id does so for every song or for none, so look for
-                    // one that doesn't and stay with it.
+                    // About 3 in 10 visitor ids get links that stop with a 403 after the start of the song.
+                    // It is the same for every song, so find a good id and keep it.
                     bool whole = c == Clients[0] && visitor != null && visitor == _goodVisitor || await ServesEndAsync(uri);
                     int swaps = 0;
                     while (!whole && c == Clients[0] && swaps < MaxVisitorSwaps && await Music.RenewVisitorAsync(visitor, true))
@@ -146,7 +135,7 @@ namespace MetroTunes.Core
                         whole = await ServesEndAsync(uri);
                     }
                     if (swaps > 0) MetroTunes.ErrorLog.Note("streams: links were cut off, " + (whole ? "fine" : "still so") + " after " + swaps + " new visitor id(s)");
-                    // A short song fits in the part that is always served, so it proves nothing.
+                    // A short song always loads fully, so it tells us nothing.
                     if (whole && c == Clients[0] && LengthOf(uri) > 2000000) _goodVisitor = visitor;
                     if (!whole)
                     {
@@ -177,10 +166,10 @@ namespace MetroTunes.Core
 
         // ---------------------------------------------------------------- another copy of the song
         //
-        // Labels take uploads down and put the same recording up again under a new id. Old likes and
-        // playlists keep the old id, so look for the new one before giving up on the song.
+        // Labels sometimes remove a song and upload it again with a new id. Old playlists keep the old id,
+        // so look for the new one.
 
-        /// <summary>YouTube does not have this video id any more, or not here.</summary>
+        /// <summary>The song is gone from YouTube, or not available here.</summary>
         private sealed class UnavailableException : Exception
         {
             public UnavailableException(string message) : base(message) { }
@@ -188,7 +177,7 @@ namespace MetroTunes.Core
 
         private static readonly Dictionary<string, string> Copies = new Dictionary<string, string>();   // withdrawn id, id of its copy
 
-        /// <summary>As above; for a withdrawn upload, the stream of the same recording under another id.</summary>
+        /// <summary>The same, but if the song was removed, uses another copy of it.</summary>
         public static async Task<Uri> ResolveAsync(Track t)
         {
             string copy;
@@ -221,8 +210,8 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Same title, an artist in common and the same length (when both are known). Strict on
-        /// purpose: a live version, remix or cover is worse than skipping the song.
+        /// Same title, a shared artist and the same length if known. Strict on purpose: a wrong version is
+        /// worse than skipping.
         /// </summary>
         internal static bool SameSong(string title1, string artist1, int seconds1, string title2, string artist2, int seconds2)
         {
@@ -234,7 +223,7 @@ namespace MetroTunes.Core
             return artists.Overlaps(Plain(artist2).Split(' '));
         }
 
-        /// <summary>Lower case words without punctuation or a "(feat. ...)" note.</summary>
+        /// <summary>Lower case words, without punctuation or "(feat. ...)".</summary>
         private static string Plain(string s)
         {
             s = System.Text.RegularExpressions.Regex.Replace((s ?? "").ToLowerInvariant(), @"[\(\[](feat|ft|with)\b[^\)\]]*[\)\]]", " ");
@@ -244,14 +233,14 @@ namespace MetroTunes.Core
         private const int MaxVisitorSwaps = 6;
         private static volatile string _goodVisitor;   // the visitor id whose links serve whole songs
 
-        /// <summary>Bytes in the stream according to its link, 0 if it doesn't say.</summary>
+        /// <summary>The size of the audio according to its link. 0 if unknown.</summary>
         private static long LengthOf(Uri uri)
         {
             var m = System.Text.RegularExpressions.Regex.Match(uri.Query, "[?&]clen=([0-9]+)");
             return m.Success && long.TryParse(m.Groups[1].Value, out var n) ? n : 0;
         }
 
-        /// <summary>Whether the link gives out the last bytes of the song too.</summary>
+        /// <summary>Whether the link also gives the end of the song.</summary>
         private static async Task<bool> ServesEndAsync(Uri uri)
         {
             long length = LengthOf(uri);
@@ -263,7 +252,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>Drops a song's saved link, so the next play asks for a new one, and checks the visitor id again.</summary>
+        /// <summary>Forgets a song's link, so the next play gets a new one. Also checks the visitor id again.</summary>
         public static void Forget(string videoId)
         {
             _goodVisitor = null;
@@ -316,7 +305,7 @@ namespace MetroTunes.Core
             return reply;
         }
 
-        /// <summary>What was picked for a song, for the audio info page.</summary>
+        /// <summary>What was picked for a song. Shown on the audio info page.</summary>
         public sealed class StreamInfo
         {
             public string Client;          // player client that gave the stream (VISIONOS, ...)
@@ -333,7 +322,7 @@ namespace MetroTunes.Core
 
         private static readonly Dictionary<string, StreamInfo> Infos = new Dictionary<string, StreamInfo>();
 
-        /// <summary>The stream details for a song played (or prefetched) in this session, or null.</summary>
+        /// <summary>Audio details of a song played since the app started, or null.</summary>
         public static StreamInfo InfoFor(string videoId)
         {
             if (videoId == null) return null;
@@ -373,11 +362,9 @@ namespace MetroTunes.Core
 
         private static int Int(string s) => int.TryParse(s, out var n) ? n : 0;
 
-        /// <summary>itag 140 if present, else the highest-bitrate "audio/mp4" format with a plain url.</summary>        internal static string PickAudio(JsonArray formats) => PickAudio(formats, true);
-
         /// <summary>
-        /// High: as above (about 128 kbps). Low: itag 139 (about 48 kbps) if present, else the
-        /// lowest-bitrate plain audio/mp4, else whatever high would pick.
+        /// High: about 128 kbps. Low: about 48 kbps (itag 139), else the lowest there is, else the same as
+        /// high.
         /// </summary>
         internal static string PickAudio(JsonArray formats, bool high)
         {
@@ -403,7 +390,7 @@ namespace MetroTunes.Core
             foreach (var f in formats)
             {
                 var url = f.Str("url");
-                if (string.IsNullOrEmpty(url)) continue;            // signatureCipher / cipher: skip
+                if (string.IsNullOrEmpty(url)) continue;            // scrambled link: skip
                 if (f.Str("itag") == "140") return url;
                 var mime = f.Str("mimeType");
                 if (mime == null || !mime.StartsWith("audio/mp4", StringComparison.OrdinalIgnoreCase)) continue;
@@ -414,7 +401,7 @@ namespace MetroTunes.Core
             return best;
         }
 
-        /// <summary>UTC time from the "expire=&lt;unix seconds&gt;" query parameter, or null.</summary>
+        /// <summary>When the link stops working, or null.</summary>
         internal static DateTime? ParseExpire(string url)
         {
             int q = url.IndexOf('?');
@@ -430,16 +417,13 @@ namespace MetroTunes.Core
         }
     }
 
-    /// <summary>
-    /// MixRadio's audio settings (pages\settings\audiosettings.xaml): high quality streams on
-    /// Wi-Fi and on mobile data, each a switch. Off means the low (about 48 kbps) stream.
-    /// </summary>
+    /// <summary>High quality on Wi-Fi and on mobile data. Off means about 48 kbps.</summary>
     public static class AudioQuality
     {
         private const string WifiKey = "hq_wifi";
         private const string CellKey = "hq_cellular";
 
-        /// <summary>High quality on Wi-Fi (and wired), on by default.</summary>
+        /// <summary>High quality on Wi-Fi and cable. On by default.</summary>
         public static bool HighOnWifi
         {
             get { return Windows.Storage.ApplicationData.Current.LocalSettings.Values[WifiKey] as bool? ?? true; }
@@ -453,7 +437,7 @@ namespace MetroTunes.Core
             set { Windows.Storage.ApplicationData.Current.LocalSettings.Values[CellKey] = value; }
         }
 
-        /// <summary>Whether the connection in use now should get the high quality stream.</summary>
+        /// <summary>Whether to use high quality on the current connection.</summary>
         public static bool HighNow
         {
             get

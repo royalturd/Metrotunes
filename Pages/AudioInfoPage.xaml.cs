@@ -22,13 +22,8 @@ using Panel = Windows.UI.Xaml.Controls.Panel;
 namespace MetroTunes
 {
     /// <summary>
-    /// Audio info: the signal path of the song playing now, from stream to output device.
-    ///
-    /// Sources: the stream details come from the YouTube player reply (Streams.InfoFor); the mixer
-    /// format and device from an AudioGraph made (and not started) on the output Windows picked, which
-    /// takes the device's shared-mode mix format; buffering from the MediaPlaybackSession; the
-    /// network from NetworkInformation. Nothing here is guessed except the device type (speaker,
-    /// wired, Bluetooth), which comes from the device name.
+    /// Shows the way the sound takes for the current song. Stream details come from YouTube, the rest from
+    /// Windows. Only the device type (speaker, wired, Bluetooth) is guessed, from its name.
     /// </summary>
     public sealed partial class AudioInfoPage : Page
     {
@@ -37,10 +32,10 @@ namespace MetroTunes
         private Storyboard _pulse;
         private int _refreshGen;
 
-        // Last mixer reading: rate, bits, float or not, channels; 0 rate = unknown.
+        // Last values read from the mixer. Rate 0 means unknown.
         private uint _mixRate, _mixBits, _mixChannels;
         private bool _mixFloat;
-        private DeviceInformation _device;   // the device the AudioGraph opened (actual output)
+        private DeviceInformation _device;   // the device in use
 
         public AudioInfoPage()
         {
@@ -89,8 +84,8 @@ namespace MetroTunes
         private bool _refreshing, _refreshAgain;
 
         /// <summary>
-        /// Reads the mixer and repaints. Only one read runs at a time: a request made meanwhile
-        /// runs once the current one is done (two AudioGraphs at once are never opened).
+        /// Reads the mixer and updates the page. One read at a time; a request made meanwhile runs after
+        /// it.
         /// </summary>
         private async void Refresh()
         {
@@ -111,10 +106,7 @@ namespace MetroTunes
             finally { _refreshing = false; }
         }
 
-        /// <summary>
-        /// Opens (and disposes, without starting) an AudioGraph on the default output: the graph
-        /// takes that device's shared-mode format, which is what the Windows mixer runs at.
-        /// </summary>
+        /// <summary>Opens an AudioGraph without starting it, only to see what format the Windows mixer uses.</summary>
         private async Task ReadMixerAsync()
         {
             _mixRate = 0;
@@ -212,7 +204,7 @@ namespace MetroTunes
         private TextBlock _expiresRow;
         private TextBlock _bufferRow, _netRow, _qualityRow;
 
-        /// <summary>The values that change while the page is open: network, buffering, link expiry.</summary>
+        /// <summary>Values that change while the page is open: network, buffer, link time left.</summary>
         private void UpdateLive()
         {
             if (ConnRows.Children.Count == 0)
@@ -243,7 +235,7 @@ namespace MetroTunes
 
         // ------------------------------------------------------------ rows
 
-        /// <summary>A label / value row with a thin divider; returns the value text block.</summary>
+        /// <summary>A row with a label and a value. Returns the value's text block.</summary>
         private static TextBlock AddRow(Panel panel, string label, string value, bool verified)
         {
             var grid = new Grid
@@ -305,7 +297,7 @@ namespace MetroTunes
             return c;
         }
 
-        /// <summary>Speaker, wired or Bluetooth, from the endpoint name (Windows gives no type).</summary>
+        /// <summary>Speaker, wired or Bluetooth, guessed from the name because Windows doesn't say.</summary>
         private static string DeviceType(DeviceInformation d)
         {
             if (d == null) return "system default";
@@ -338,10 +330,7 @@ namespace MetroTunes
 
         // ------------------------------------------------------------ motion
 
-        /// <summary>
-        /// The rail draws down, the app's part fills pink, and the dots pop in one by one
-        /// (the step texts feather in by themselves through their ChildrenTransitions).
-        /// </summary>
+        /// <summary>Draws the line down, fills our part pink and pops the dots in.</summary>
         private void PlayPathEntrance()
         {
             var sb = new Storyboard();
@@ -374,7 +363,7 @@ namespace MetroTunes
 
         private bool _pulseRunning, _pulseStarted;
 
-        /// <summary>The pulse runs only while music plays and the page is on screen.</summary>
+        /// <summary>The light only runs while music plays and the page is on screen.</summary>
         private void UpdatePulse()
         {
             if (_pulse == null) return;

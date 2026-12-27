@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MetroTunes.Core
 {
-    /// <summary>A song with how often and how long it was played in a year.</summary>
+    /// <summary>How often and how long a song was played in a year.</summary>
     public sealed class SongPlays
     {
         public Track Track;
@@ -11,20 +11,19 @@ namespace MetroTunes.Core
         public double Seconds;
     }
 
-    /// <summary>An artist with the plays of all their songs together.</summary>
+    /// <summary>An artist, with the plays of all their songs.</summary>
     public sealed class ArtistPlays
     {
         public string Name;
-        public string Id;           // browseId, may be null
+        public string Id;           // page id, may be null
         public string ThumbUrl;     // cover of their most played song
         public int Plays;
         public double Seconds;
     }
 
     /// <summary>
-    /// Measures how long a song was really heard: the time the player spent playing it, so pauses and
-    /// skipped parts don't count. A song counts as played after 30 seconds (half of a shorter one);
-    /// anything less leaves no trace. Not thread safe.
+    /// Measures how long a song was really heard, without pauses and skipped parts. It counts as played
+    /// after 30 seconds, or half of a shorter song. Not thread safe.
     /// </summary>
     public sealed class ListenClock
     {
@@ -35,8 +34,8 @@ namespace MetroTunes.Core
         private int _savedPlays;
 
         /// <summary>
-        /// Tells the clock what the player does now (now: seconds on any steady clock). Returns what
-        /// there is to save when the song stopped or changed, else null.
+        /// Tells the clock what the player does now. now: seconds. Returns what to save when the song
+        /// stopped or changed, else null.
         /// </summary>
         public SongPlays Update(Track track, object item, bool playing, double now)
         {
@@ -69,7 +68,7 @@ namespace MetroTunes.Core
             if (_track == null) return null;
             double length = _track.Duration;
             if (_heard < (length > 0 ? Math.Min(30, length / 2) : 30)) return null;
-            // On repeat the same item goes round: a second play for every further full length.
+            // On repeat, every full length counts as another play.
             int plays = length > 0 ? Math.Max(1, (int)Math.Round(_heard / length)) : 1;
             var d = new SongPlays { Track = _track, Plays = Math.Max(0, plays - _savedPlays), Seconds = _heard - _savedSeconds };
             _savedPlays = Math.Max(plays, _savedPlays);
@@ -107,13 +106,12 @@ namespace MetroTunes.Core
                 if (string.IsNullOrEmpty(id) || name.Length == 0) continue;
                 ArtistPlays a;
                 if (!byId.TryGetValue(id, out a)) Artists.Add(byId[id] = a = new ArtistPlays { Id = id, Name = name });
-                // The id is the first artist's, the name lists them all: the shortest one is the
-                // closest to that artist alone.
+                // The name can list several artists. The shortest one is closest to this artist alone.
                 else if (name.Length < a.Name.Length) a.Name = name;
                 Add(a, s);
             }
             foreach (var a in Artists) byName[a.Name] = a;
-            // Songs without an artist id (radio, songs on the phone) join the artist of the same name.
+            // Songs without an artist id go with the artist of the same name.
             foreach (var s in Songs)
             {
                 var name = (s.Track.Artist ?? "").Trim();
@@ -127,7 +125,7 @@ namespace MetroTunes.Core
             Artists.Sort((x, y) => x.Seconds != y.Seconds ? y.Seconds.CompareTo(x.Seconds) : string.CompareOrdinal(x.Name, y.Name));
         }
 
-        // Songs come most played first, so the first cover is the one of the most played song.
+        // Most played songs come first, so use the first cover.
         private static void Add(ArtistPlays a, SongPlays s)
         {
             a.Plays += s.Plays;

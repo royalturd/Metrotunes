@@ -17,7 +17,7 @@ using Windows.System.Threading;
 
 namespace MetroTunes.Core
 {
-    /// <summary>A music file on the phone, with what its tags say and what a YouTube Music match added.</summary>
+    /// <summary>A music file on the phone, with its tags and its YouTube Music match.</summary>
     public sealed class LocalSong
     {
         public string Path;
@@ -39,13 +39,13 @@ namespace MetroTunes.Core
         public string FileName => System.IO.Path.GetFileNameWithoutExtension(Path);
         public string Folder => System.IO.Path.GetDirectoryName(Path);
 
-        // Tags in the file always win; a match fills only what is missing.
+        // The file's own tags win. The match only fills in what is missing.
         public string Title => First(TagTitle, Matched ? MatchTitle : null, FileName);
         public string Artist => First(TagArtist, Matched ? MatchArtist : null, "unknown artist");
         public string Album => First(TagAlbum, Matched ? MatchAlbum : null, "");
         public string Art => First(TagArt, Matched ? MatchArt : null, null);
         public bool Matched => Match == MatchState.Matched;
-        /// <summary>The match filled in a name or art the file did not have.</summary>
+        /// <summary>True when the match filled in a name or cover.</summary>
         public bool MatchShown => Matched && (string.IsNullOrEmpty(TagTitle) || string.IsNullOrEmpty(TagArtist) || TagArt == null);
 
         public Track ToTrack() => new Track
@@ -66,13 +66,10 @@ namespace MetroTunes.Core
     public enum MatchState { Pending = 0, Matched = 1, NotFound = 2, Undone = 3 }
 
     /// <summary>
-    /// Music files on the phone. The whole of public storage (C:\Data\Users\Public) and the SD card
-    /// (D:\) are walked with System.IO, which an interop-unlocked phone allows; where the sandbox
-    /// refuses, the Music library is read through the StorageFile broker instead. The index is kept
-    /// in LocalFolder\phone_music.json and refreshed every 45 seconds while the app is in front, so
-    /// new files (downloads, Bluetooth) show up on their own. Songs are then matched one by one on
-    /// YouTube Music for missing names, album art and a video id for lyrics.
-    /// Changed is raised on a background thread.
+    /// Music files on the phone and SD card. Reads the folders directly where the phone allows it (interop
+    /// unlock), else uses the Music library. The list is saved in phone_music.json and checked every 45
+    /// seconds while the app is open. Songs are then looked up on YouTube Music for missing names, covers
+    /// and lyrics. Changed comes from a background thread.
     /// </summary>
     public static class LocalMusic
     {
@@ -91,9 +88,9 @@ namespace MetroTunes.Core
 
         public static event EventHandler Changed;
 
-        /// <summary>True while the first scan has not finished yet.</summary>
+        /// <summary>True until the first scan is done.</summary>
         public static bool Scanning { get; private set; }
-        /// <summary>"whole phone" when System.IO could walk public storage, "music library" otherwise.</summary>
+        /// <summary>"whole phone" when the folders can be read directly, else "music library".</summary>
         public static string Reach { get; private set; } = "";
         public static int Matching { get; private set; }
 
@@ -114,8 +111,8 @@ namespace MetroTunes.Core
         private const string AllowedKey = "phone_music_allowed";
 
         /// <summary>
-        /// The user said yes to looking for music on the phone (welcome screen, the local music
-        /// section or settings). Until then nothing is scanned; "open file" still works.
+        /// The user allowed looking for music on the phone. Nothing is scanned before that; "open file"
+        /// always works.
         /// </summary>
         public static bool Allowed
         {
@@ -128,7 +125,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>Loads the saved index and starts scanning and watching. Safe to call more than once.</summary>
+        /// <summary>Loads the saved list and starts scanning. Can be called more than once.</summary>
         public static void Start()
         {
             lock (Gate) { if (_started) return; _started = true; }
@@ -206,7 +203,7 @@ namespace MetroTunes.Core
 
         private sealed class FileStamp { public long Size, Ticks; }
 
-        /// <summary>Walks a folder tree with System.IO. False when the root itself cannot be read.</summary>
+        /// <summary>Looks through a folder and everything in it. False when it can't be read.</summary>
         private static bool Walk(string dir, int depth, Dictionary<string, FileStamp> found)
         {
             DirectoryInfo di;
@@ -238,7 +235,7 @@ namespace MetroTunes.Core
             return true;
         }
 
-        /// <summary>Sandbox fallback: the Music library (phone and SD card) through the broker.</summary>
+        /// <summary>When folders can't be read directly: the Music library.</summary>
         private static async Task LibraryAsync(Dictionary<string, FileStamp> found)
         {
             try
@@ -276,7 +273,7 @@ namespace MetroTunes.Core
 
         // ------------------------------------------------------------------ files
 
-        /// <summary>The file through the broker: an opened file's token, else by path (library and SD card).</summary>
+        /// <summary>Gets the file through Windows: by its saved token, else by its path.</summary>
         private static async Task<StorageFile> FileAsync(string path)
         {
             var token = OpenedToken(path);
@@ -289,7 +286,7 @@ namespace MetroTunes.Core
             catch (Exception) { return null; }
         }
 
-        /// <summary>Opens a song for reading: System.IO first (interop unlock), else the broker.</summary>
+        /// <summary>Opens a song: directly if allowed, else through Windows.</summary>
         public static async Task<IRandomAccessStream> OpenAsync(string path)
         {
             try { return File.OpenRead(path).AsRandomAccessStream(); }
@@ -317,7 +314,7 @@ namespace MetroTunes.Core
 
         private const string OpenedKey = "phone_music_opened";   // path -> FutureAccessList token
 
-        /// <summary>Adds a picked file (from anywhere) to phone music and returns it as a track.</summary>
+        /// <summary>Adds a file the user picked and returns it as a song.</summary>
         public static async Task<Track> AddOpenedAsync(StorageFile file)
         {
             var path = string.IsNullOrEmpty(file.Path) ? file.Name : file.Path;
@@ -365,7 +362,7 @@ namespace MetroTunes.Core
             }
             catch (Exception ex) { Debug.WriteLine("tags " + path + ": " + ex.Message); }
 
-            // Other formats (and mp3s without ID3) through the Windows property system, where reachable.
+            // Other formats, and mp3s without tags: ask Windows.
             if (string.IsNullOrEmpty(s.TagTitle) || s.Duration == 0)
             {
                 try
@@ -384,7 +381,7 @@ namespace MetroTunes.Core
                 catch (Exception) { }
             }
 
-            // Art: embedded, else cover.jpg / folder.jpg beside the file.
+            // Cover: inside the file, else cover.jpg or folder.jpg next to it.
             if (s.TagArt == null && s.ArtBytes == null) s.ArtBytes = FolderArt(s.Folder);
             if (s.ArtBytes != null)
             {
@@ -421,12 +418,9 @@ namespace MetroTunes.Core
             catch (Exception) { return null; }
         }
 
-        private const uint ArtMax = 500;   // px; the largest art on screen is about 440 px wide
+        private const uint ArtMax = 500;   // px; the largest cover on screen is about 440 px wide
 
-        /// <summary>
-        /// Embedded covers can be 3000 px scans; every list and the lock screen would decode those.
-        /// Anything wider than max is saved as a max px JPEG instead. On failure: the bytes as they were.
-        /// </summary>
+        /// <summary>Makes big covers smaller to save memory. If that fails, returns them as they were.</summary>
         private static async Task<byte[]> ShrinkAsync(byte[] bytes, uint max)
         {
             try
@@ -474,7 +468,7 @@ namespace MetroTunes.Core
 
         // ------------------------------------------------------------------ matching
 
-        /// <summary>Clears the match and stops it coming back ("undo match").</summary>
+        /// <summary>Removes the match and keeps it from coming back ("undo match").</summary>
         public static async Task UndoMatchAsync(string path)
         {
             var s = Find(path);
@@ -575,9 +569,8 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Tagged files: the result title must share most of its words with the tag title (and an
-        /// artist word, when the tag has an artist). File names: the result's title words must all
-        /// be in the name, or most of title + artist.
+        /// Whether a search result is the same song. With tags: most title words and one artist word must
+        /// match. With only a file name: all title words, or most of title and artist.
         /// </summary>
         private static bool Accept(LocalSong s, bool tagged, Track t)
         {
@@ -659,8 +652,8 @@ namespace MetroTunes.Core
                     };
                     if (!string.IsNullOrEmpty(s.Path)) d[s.Path] = s;
                 }
-                // Tag reading changed (index version 2: artist lists): read every file again once,
-                // keeping the matches.
+                // Tags are read differently since version 2: read every file once more, but keep the
+                // matches.
                 var settings = ApplicationData.Current.LocalSettings.Values;
                 if (!(settings["phone_music_v"] is int) || (int)settings["phone_music_v"] < 2)
                 {
@@ -717,8 +710,10 @@ namespace MetroTunes.Core
         }
     }
 
-    /// <summary>ID3v2.2-2.4 and ID3v1 reader for title, artist, album, length and the front cover,
-    /// plus the duration and bitrate from the first MPEG frame (Xing/Info for VBR).</summary>
+    /// <summary>
+    /// Reads mp3 tags (ID3v1 and v2): title, artist, album and cover. The length and bitrate come from the
+    /// first audio frame.
+    /// </summary>
     internal static class Id3
     {
         public static void Read(Stream st, LocalSong s)
@@ -770,7 +765,7 @@ namespace MetroTunes.Core
             }
         }
 
-        /// <summary>ID3v2.3 joins several artists with '/': show them as "A, B" (keeps short names like AC/DC).</summary>
+        /// <summary>Some tags join artists with '/': show "A, B". Short names like AC/DC stay.</summary>
         private static string Artists(string a)
         {
             if (string.IsNullOrEmpty(a) || a.IndexOf('/') < 0 || (a.Length <= 6 && a.IndexOf(' ') < 0)) return a;

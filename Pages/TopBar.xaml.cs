@@ -9,9 +9,8 @@ using Windows.UI.Xaml.Media.Animation;
 namespace MetroTunes
 {
     /// <summary>
-    /// MixRadio's title bar for every page except the hub and the player: home button, divider,
-    /// page title and, while a song plays, the elapsed time (tap it to open the player). The title
-    /// then takes turns with the song and artist name.
+    /// Top bar: home button, page title and the play time (tap it to open the player). While a song plays,
+    /// the title takes turns with the song and artist name.
     /// </summary>
     public sealed partial class TopBar : UserControl
     {
@@ -26,7 +25,7 @@ namespace MetroTunes
         private const string AppName = "metrotunes";
         private const int SecondsPerName = 4;
         private Storyboard _slide;
-        private string _song;      // the song the names belong to, null when nothing plays
+        private string _song;      // the current song, null when nothing plays
         private int _name;         // which of Names() shows
         private int _seconds;      // how long it has been showing
 
@@ -58,7 +57,7 @@ namespace MetroTunes
             };
         }
 
-        /// <summary>Home hub: the bar shows only while a song plays, and its home button is dimmed.</summary>
+        /// <summary>On home the bar only shows while a song plays, and the home button is dimmed.</summary>
         public bool IsHome
         {
             get { return _isHome; }
@@ -103,7 +102,7 @@ namespace MetroTunes
             return t == null ? null : t.VideoId + "|" + t.Title + "|" + t.Artist;
         }
 
-        /// <summary>What the title goes through: the page's own name (not just the app's), song, artist.</summary>
+        /// <summary>The names to go through: page, song, artist. "metrotunes" is left out while a song plays.</summary>
         private List<string> Names()
         {
             var names = new List<string>();
@@ -118,14 +117,14 @@ namespace MetroTunes
             return names;
         }
 
-        // An artist's page while that artist plays: the name comes once.
+        // Don't show the same name twice, like on the artist's own page.
         private static void Add(List<string> names, string name)
         {
             if (string.IsNullOrWhiteSpace(name)) return;
             if (!names.Exists(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase))) names.Add(name);
         }
 
-        /// <summary>Another song: its name shows right away. Nothing plays: back to the page's name.</summary>
+        /// <summary>New song: show its name now. Nothing playing: show the page name.</summary>
         private void UpdateSong()
         {
             var song = SongKey();
@@ -179,7 +178,7 @@ namespace MetroTunes
         {
             if (Player.Instance.Current == null)
             {
-                // HideCounter: no counter, title runs to the edge.
+                // Nothing plays: no time, so the title can use the whole width.
                 CounterButton.Visibility = Visibility.Collapsed;
                 if (_isHome) Visibility = Visibility.Collapsed;
                 Titles.Margin = new Thickness(9, 0, 9, 0);
@@ -193,24 +192,24 @@ namespace MetroTunes
             Secs.Text = pos.Seconds.ToString("00");
             CounterButton.Visibility = Visibility.Visible;
             Visibility = Visibility.Visible;
-            // MixRadio let the title run 60 px under the counter; song names are long, so they end before it.
+            // End the text before the play time.
             Titles.Margin = new Thickness(9, 0, 6, 0);
 
-            // TrackProgressTemplateSelector: hours -> long, up to 9 minutes -> short, else medium.
+            // Text size for times under 10 minutes, under an hour, and longer.
             int mode = pos.TotalHours >= 1 ? 2 : (pos.Minutes <= 9 ? 0 : 1);
             if (mode == _mode) return;
             _mode = mode;
             double size, secs, right;
             switch (mode)
             {
-                case 0: size = 68.25; secs = 130.5; right = -37.5; break; // ShortTimeDisplay: 91, 174, margin right -50
-                case 1: size = 68.25; secs = 99; right = -6; break;      // MediumTimeDisplay: 91, 132, -8
-                default: size = 58.5; secs = 81; right = 0; break;       // LongTimeDisplay: 78, 108, 0
+                case 0: size = 68.25; secs = 130.5; right = -37.5; break; // under 10 minutes
+                case 1: size = 68.25; secs = 99; right = -6; break;      // under an hour
+                default: size = 58.5; secs = 81; right = 0; break;       // an hour or more
             }
             Mins.FontSize = size;
             Secs.FontSize = size;
             SecsColumn.Width = new GridLength(secs);
-            Counter.Margin = new Thickness(0, -31.5, right, -25.5); // WP8 0,-42,x,-34
+            Counter.Margin = new Thickness(0, -31.5, right, -25.5);
         }
 
         private void Counter_Click(object sender, RoutedEventArgs e)

@@ -11,8 +11,8 @@ using Windows.Web.Http.Headers;
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// A song's audio read through the app's own HttpClient, in ranges as the player asks for it.
-    /// For when Windows' media player can't reach the server by itself although the app can.
+    /// Downloads a song's audio through our own HttpClient, piece by piece. Used when Windows' player can't
+    /// reach the server but the app can.
     /// </summary>
     public sealed class HttpAudioStream : IRandomAccessStream
     {
@@ -33,7 +33,9 @@ namespace MetroTunes.Core
             _failed = failed;
         }
 
-        /// <summary>Fetches the start of the song; throws if that fails. failed: a later read gave up.</summary>
+        /// <summary>
+        /// Gets the start of the song and throws if that fails. failed: a later part couldn't be loaded.
+        /// </summary>
         public static async Task<HttpAudioStream> OpenAsync(Uri uri, Action<Exception> failed)
         {
             var s = new HttpAudioStream(uri, failed);

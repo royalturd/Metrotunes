@@ -12,7 +12,7 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>One queue entry; Marker shows the play arrow on the current track.</summary>
+    /// <summary>One song in the queue. Marker shows the arrow on the current one.</summary>
     public sealed class QueueRow : INotifyPropertyChanged
     {
         private bool _current;
@@ -42,12 +42,12 @@ namespace MetroTunes
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
-    /// <summary>Player: art, title/artist, thumbs, seek, transport; swipe for the queue. Parameter "queue" opens the queue.</summary>
+    /// <summary>The player page. Swipe for the queue; parameter "queue" opens it.</summary>
     public sealed partial class NowPlayingPage : Page, IContinuumTarget
     {
         private const int QueueIndex = 2;
 
-        // Ratings set in this session (the Data API rating is not read back for every track).
+        // Ratings given since the app started. We don't ask YouTube for each song's rating.
         private static readonly Dictionary<string, string> Ratings = new Dictionary<string, string>();
 
         private readonly DispatcherTimer _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -57,13 +57,13 @@ namespace MetroTunes
         private List<QueueRow> _rows = new List<QueueRow>();
         private int _markedIndex = -1;
         private string _shownId;
-        private int _shownIndex;                // queue index of _shownId, for the swap direction
+        private int _shownIndex;                // queue position of _shownId, to know which way to slide
         private string _lyricsFor;              // videoId whose lyrics are shown or loading
         private bool _hasLyrics;
         private List<LyricLine> _lines;         // timed lyrics, or null
         private int _line = -1;                 // the one lit up
         private readonly DispatcherTimer _lyricTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        private DateTime _lyricsTouched;        // the user scrolled them: no auto-scroll for a while
+        private DateTime _lyricsTouched;        // the user scrolled: don't scroll for a while
 
         private const string LyricsKey = "lyrics";
 
@@ -96,7 +96,7 @@ namespace MetroTunes
             UpdateTimer();
         }
 
-        /// <summary>In the background the page lets go of its art and queue rows; they come back on return.</summary>
+        /// <summary>Drops pictures and queue rows in the background. They come back on return.</summary>
         private void OnEnteredBackground(object sender, Windows.ApplicationModel.EnteredBackgroundEventArgs e)
         {
             var ignored = Dispatcher.RunAsync(CoreDispatcherPriority.High, () =>
@@ -136,7 +136,7 @@ namespace MetroTunes
 
         private void OnWindowVisibilityChanged(object sender, VisibilityChangedEventArgs e) => UpdateTimer();
 
-        /// <summary>Continuum landing: art, then the title, then the side toggles rise into place.</summary>
+        /// <summary>Opening the page: the cover, title and buttons rise in one after another.</summary>
         public void LandContinuum()
         {
             if (Hub.SelectedIndex != 0)
@@ -182,8 +182,8 @@ namespace MetroTunes
             }
             else if (t.VideoId != _shownId)
             {
-                // Track change while the page is up: art and title slide out and the new ones
-                // slide in (to the left for next, to the right for previous). Not on first show.
+                // New song: the old cover and title slide out and the new ones slide in. Not when the page
+                // opens.
                 bool slide = _shownId != null && _active;
                 int dir = p.Index >= _shownIndex ? 1 : -1;
                 _shownId = t.VideoId;
@@ -214,7 +214,7 @@ namespace MetroTunes
             PlayIcon.Visibility = Ui.Show(!p.IsPlaying);
             PauseIcon.Visibility = Ui.Show(p.IsPlaying);
             NextButton.IsEnabled = p.Index + 1 < p.Queue.Count || p.Repeat;
-            // MixRadio's side toggles fill with the accent when on.
+            // The round buttons are pink when on.
             ShuffleToggle.IsChecked = p.Shuffle;
             RepeatToggle.IsChecked = p.Repeat;
             BlurToggle.IsChecked = Backdrop.Blur;
@@ -272,7 +272,7 @@ namespace MetroTunes
 
         private void Scrub_Canceled(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e) => EndScrub(false);
 
-        /// <summary>Preview the time under the finger: bar, dot and left time follow it.</summary>
+        /// <summary>Shows the time under the finger while dragging.</summary>
         private void ScrubTo(double x)
         {
             var w = ScrubArea.ActualWidth;
@@ -283,7 +283,7 @@ namespace MetroTunes
             PosText.Text = Ui.Time(TimeSpan.FromSeconds(Player.Instance.Length.TotalSeconds * _scrubFraction));
         }
 
-        /// <summary>Letting go seeks to the picked time; a cancelled drag just snaps back.</summary>
+        /// <summary>Letting go jumps to that time. A cancelled drag goes back.</summary>
         private void EndScrub(bool seek)
         {
             if (!_scrubbing) return;
@@ -303,7 +303,7 @@ namespace MetroTunes
             ShowLyrics(Player.Instance.Current);
         }
 
-        /// <summary>Shows (loading if needed) the lyrics for t, or hides the panel.</summary>
+        /// <summary>Shows the song's lyrics, or hides them.</summary>
         private async void ShowLyrics(Track t)
         {
             LyricsMenu.Label = LyricsOn ? "hide lyrics" : "show lyrics";
@@ -340,7 +340,7 @@ namespace MetroTunes
             SetLines(lyrics?.Lines);
         }
 
-        /// <summary>Shows timed lyrics line by line, or (null) goes back to the plain text.</summary>
+        /// <summary>Shows lyrics line by line. Null: back to plain text.</summary>
         private void SetLines(List<LyricLine> lines)
         {
             _lines = lines;
@@ -381,7 +381,7 @@ namespace MetroTunes
             else if (!run && _lyricTimer.IsEnabled) _lyricTimer.Stop();
         }
 
-        /// <summary>Lights up the line being sung and keeps it a little above the middle.</summary>
+        /// <summary>Lights up the current line and keeps it a bit above the middle.</summary>
         private void MarkLyric()
         {
             if (_lines == null || _scrubbing) return;
@@ -391,7 +391,7 @@ namespace MetroTunes
                 PaintLine(_line, false);
                 _line = i;
                 PaintLine(i, true);
-                LyricsLines.UpdateLayout();   // the bigger line moves the ones below: scroll to where it is now
+                LyricsLines.UpdateLayout();   // the bigger line moves the ones below, so scroll again
             }
             if (DateTime.UtcNow - _lyricsTouched < TimeSpan.FromSeconds(6)) return;
             double y = 0;
@@ -424,8 +424,7 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// Lyrics without times move with the song's progress (a little ahead of the
-        /// middle of the view), unless the user scrolled them in the last 6 seconds.
+        /// Lyrics without times scroll with the song, unless the user scrolled in the last 6 seconds.
         /// </summary>
         private void ScrollLyrics(TimeSpan pos, TimeSpan len)
         {
@@ -443,7 +442,7 @@ namespace MetroTunes
         private void UpdateAbout(Track t)
         {
             AboutArtist.Text = t == null ? "" : Ui.Upper(t.Artist);
-            // Without an artist id the artist is looked up by name (MoreFromArtist_Click).
+            // Without an artist id, the artist is looked up by name.
             MoreFromArtist.Visibility = Ui.Show(t != null && (!string.IsNullOrEmpty(t.ArtistId) || !string.IsNullOrWhiteSpace(t.Artist)));
             ArtistMenu.IsEnabled = MoreFromArtist.Visibility == Visibility.Visible;
             RefreshMenu.IsEnabled = t != null;
@@ -457,8 +456,8 @@ namespace MetroTunes
         private bool _findingArtist;
 
         /// <summary>
-        /// "more from this artist": the song's artist page; when the song carries no artist id
-        /// (common on radio), the first artist an artist search for the name finds.
+        /// "more from this artist": opens the artist's page. Radio songs often have no artist id, so search
+        /// by name.
         /// </summary>
         private async void MoreFromArtist_Click(object sender, RoutedEventArgs e)
         {
@@ -492,7 +491,7 @@ namespace MetroTunes
             finally { _findingArtist = false; }
         }
 
-        /// <summary>A one-line note under the song (shares the rating status line).</summary>
+        /// <summary>A short note under the song.</summary>
         private void ShowRateStatus(string text)
         {
             RateStatus.Text = text;
@@ -512,14 +511,14 @@ namespace MetroTunes
 
         // ---------------------------------------------------------------- app bar
 
-        /// <summary>"refresh mix": a new radio from the song playing now.</summary>
+        /// <summary>"refresh mix": starts a new radio from the current song.</summary>
         private void RefreshMix_Click(object sender, RoutedEventArgs e)
         {
             var t = Player.Instance.Current;
             if (t != null) Player.Instance.PlayRadio(t);
         }
 
-        /// <summary>"pin to start": a Start tile that plays this song's radio (see App.OnLaunched).</summary>
+        /// <summary>"pin to start": a tile that plays this song's radio.</summary>
         private async void Pin_Click(object sender, RoutedEventArgs e)
         {
             var t = Player.Instance.Current;
@@ -560,7 +559,7 @@ namespace MetroTunes
             BlurToggle.IsChecked = Backdrop.Blur;
         }
 
-        private bool _heldScreensaver; // a hold also ends in a Click; that one must not toggle
+        private bool _heldScreensaver; // holding also ends in a click: ignore that one
 
         private void Screensaver_Click(object sender, RoutedEventArgs e)
         {
@@ -583,7 +582,7 @@ namespace MetroTunes
             LockArtToggle.IsChecked = LockScreenArt.Enabled;
         }
 
-        // A ToggleButton flips itself on every click; always put it back to the real setting.
+        // The button flips itself on every click: set it to the real value.
         private void PaintScreensaver()
         {
             ScreensaverToggle.IsChecked = Screensaver.Enabled;
@@ -593,8 +592,8 @@ namespace MetroTunes
         private Windows.UI.Xaml.Controls.Primitives.Popup _delaySheet;
 
         /// <summary>
-        /// "screensaver after": the choices slide up from the bottom in the app bar's own colour,
-        /// the current one in the accent. Tapping outside closes it.
+        /// "screensaver after": a list slides up from the bottom, the current choice in pink. Tap outside
+        /// to close.
         /// </summary>
         private void Delay_Click(object sender, RoutedEventArgs e)
         {
@@ -612,7 +611,7 @@ namespace MetroTunes
         // ---------------------------------------------------------------- sleep timer
 
         private static readonly int[] SleepMinutes = { 15, 30, 45, 60 };
-        private int _sleepChoice;   // minutes last picked, for the highlight (-1: end of song)
+        private int _sleepChoice;   // last choice in minutes, -1 for end of song
 
         private void Sleep_Click(object sender, RoutedEventArgs e)
         {
@@ -645,8 +644,7 @@ namespace MetroTunes
         }
 
         /// <summary>
-        /// A bottom sheet of choices in the app bar's own colour, the current one in the accent;
-        /// tapping outside closes it.
+        /// A list of choices that slides up from the bottom, the current one in pink. Tap outside to close.
         /// </summary>
         private void ShowSheet(string header, List<Tuple<string, bool, Action>> choices)
         {
@@ -689,7 +687,7 @@ namespace MetroTunes
                 list.Children.Add(item);
             }
 
-            // Full-window layer: dims the page a little and closes the sheet when tapped.
+            // Dims the page and closes the list when tapped.
             var layer = new Grid
             {
                 Width = bounds.Width,
@@ -708,7 +706,7 @@ namespace MetroTunes
             _delaySheet.IsOpen = true;
         }
 
-        /// <summary>Closes the sheet; animated, it slides back down first (leaving the page: at once).</summary>
+        /// <summary>Closes the list. It slides down first, unless the page is being left.</summary>
         private void CloseDelaySheet(bool animate = false)
         {
             var popup = _delaySheet;
@@ -719,7 +717,7 @@ namespace MetroTunes
             if (!animate || layer == null || layer.Children.Count == 0) { close(); return; }
             layer.IsHitTestVisible = false;
             var sheet = layer.Children[0];
-            // The sheet slides down; then the dimmed layer behind it fades away.
+            // The list slides down, then the dimming fades away.
             Motion.SheetDown(sheet, null, () => Motion.Fade(layer, 1, 0, 0.12, close));
         }
         // ---------------------------------------------------------------- queue
@@ -767,10 +765,9 @@ namespace MetroTunes
             var t = Player.Instance.Current;
             string r = null;
             if (t != null) Ratings.TryGetValue(t.VideoId, out r);
-            // Thumbs rate the YouTube song; a phone song has none to rate.
+            // Only YouTube songs can be rated, not songs on the phone.
             LikeButton.IsEnabled = DislikeButton.IsEnabled = !LocalMusic.IsLocal(t);
-            // updowncontrol.xaml states: the chosen thumb's circle fills with the accent at full
-            // opacity; otherwise it is black at 0.2.
+            // The chosen thumb has a pink circle.
             var accent = (Brush)Application.Current.Resources["MixAccentBrush"];
             var black = (Brush)Application.Current.Resources["BlackBrush"];
             LikeFill.Fill = r == "like" ? accent : black;
@@ -795,7 +792,7 @@ namespace MetroTunes
             {
                 await Google.RateAsync(t.VideoId, next);
                 Ratings[t.VideoId] = next;
-                // Thumbs down on the playing track: move on, like the radio player did.
+                // Thumbs down also skips the song.
                 if (next == "dislike" && Player.Instance.Current == t) Player.Instance.Next();
             }
             catch (Exception ex)

@@ -7,10 +7,7 @@ using Windows.Storage;
 
 namespace MetroTunes.Core
 {
-    /// <summary>
-    /// The last home and chart shelves, kept in LocalFolder\shelves.json, so the mixes hub can show
-    /// them at once on start-up and refresh from the network behind them.
-    /// </summary>
+    /// <summary>The last home and chart rows, saved in shelves.json, so mixes show right away on start.</summary>
     public static class ShelfCache
     {
         private const string FileName = "shelves.json";

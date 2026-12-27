@@ -5,7 +5,7 @@
     xmlns:local="using:MetroTunes"
     Background="Black">
 
-    <!-- A newer MetroTunes (ours, not MixRadio's): what changed, and its files saved to Downloads. -->
+    <!-- A new version: what changed, and a button to save its files -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

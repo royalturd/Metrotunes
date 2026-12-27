@@ -8,8 +8,7 @@ using Windows.UI.Xaml.Navigation;
 namespace MetroTunes
 {
     /// <summary>
-    /// All settings on one page. Parameter SignIn starts signing in at once; Audio scrolls to the
-    /// audio section.
+    /// All settings on one page. Parameter SignIn starts signing in, Audio scrolls to the audio part.
     /// </summary>
     public sealed partial class SettingsPage : Page
     {
@@ -64,7 +63,7 @@ namespace MetroTunes
             Scroller.ChangeView(null, y, null, true);
         }
 
-        // My music loads the liked songs again when home is shown.
+        // My music reloads the liked songs when home is shown.
         private void MusicOnly_Toggled(object sender, RoutedEventArgs e)
         {
             if (!_loading) Google.LikedMusicOnly = MusicOnlySwitch.IsOn;
@@ -122,7 +121,7 @@ namespace MetroTunes
             if (!_loading) LockScreenArt.Enabled = LockArtSwitch.IsOn;
         }
 
-        // Home and the player re-apply their backdrop when they are shown again.
+        // Home and the player update their background when shown again.
         private void Blur_Toggled(object sender, RoutedEventArgs e)
         {
             if (!_loading) Backdrop.Blur = BlurSwitch.IsOn;

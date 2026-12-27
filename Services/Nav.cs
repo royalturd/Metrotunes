@@ -6,24 +6,17 @@ using Windows.UI.Xaml.Media.Animation;
 
 namespace MetroTunes
 {
-    /// <summary>
-    /// Page navigation with MixRadio's page transitions. Every navigation goes through here:
-    /// the old page plays its "out" animation, then the frame navigates (with the system
-    /// transition suppressed) and the new page plays its "in" animation.
-    ///
-    /// Rules, as in MixRadio:
-    ///   hub -> page        hub turnstiles out, page turnstiles in
-    ///   page -> hub (back) page turnstiles out, hub turnstiles back in
-    ///   page -> page       slide down + fade out, slide up + fade in (both directions)
-    /// Timings: turnstile in 0.35 s, out 0.25 s, exponential ease (exponent 6), rotating
-    /// about the left edge; slide 150 px, in 0.35 s, out 0.25 s.
-    /// </summary>
-    /// <summary>A page that lands its own parts after a continuum navigation (see Nav.Go).</summary>
+    /// <summary>A page that brings its parts in one by one (see Nav.Go).</summary>
     public interface IContinuumTarget
     {
         void LandContinuum();
     }
 
+    /// <summary>
+    /// Opens pages with MixRadio's animations. Always use this to change pages.
+    /// To or from home: the pages turn like a door. Between other pages: the old one slides
+    /// down and the new one slides up.
+    /// </summary>
     public static class Nav
     {
         private enum Anim { TurnForwardIn, TurnForwardOut, TurnBackwardIn, TurnBackwardOut, SlideUpIn, SlideDownOut }
@@ -33,10 +26,8 @@ namespace MetroTunes
         private static Frame Frame => Window.Current.Content as Frame;
 
         /// <summary>
-        /// Navigates to a page. With <paramref name="continuum"/> (the tile or text that was
-        /// tapped) it plays WP8's continuum instead: that element drops away while the page fades,
-        /// then the new page fades in and, if it is an <see cref="IContinuumTarget"/>, lands its
-        /// own parts one after another.
+        /// Opens a page. With continuum (the tapped tile or text), that element drops away and the new page
+        /// brings its parts in one by one.
         /// </summary>
         public static void Go(Type page, object parameter = null, UIElement continuum = null)
         {
@@ -69,7 +60,7 @@ namespace MetroTunes
             });
         }
 
-        /// <summary>Animated back. Returns false when there is nowhere to go back to.</summary>
+        /// <summary>Goes back with an animation. False when there is nothing to go back to.</summary>
         public static bool Back()
         {
             var f = Frame;
@@ -86,10 +77,7 @@ namespace MetroTunes
             return true;
         }
 
-        /// <summary>
-        /// The title bar's home button: back to the hub in one step (MixRadio navigated to
-        /// MainPage). Pages between here and the hub are dropped from the back stack first.
-        /// </summary>
+        /// <summary>Home button: goes straight to home and forgets the pages in between.</summary>
         public static void Home()
         {
             var f = Frame;
@@ -125,7 +113,7 @@ namespace MetroTunes
                     _busy = false;
                     return;
                 }
-                // The old page may be the cached hub: put the tapped tile back for next time.
+                // Home is kept and used again: put the tapped tile back.
                 Reset(from);
                 Motion.Restore(el);
                 var to = f.Content as UIElement;
@@ -180,8 +168,7 @@ namespace MetroTunes
 
             sb.Completed += (s, e) =>
             {
-                // Stop so the animated values no longer override local values (the hub page is
-                // cached and reused), then leave the element in its final state.
+                // Stop the animation, or it would override later changes. Then set the final position.
                 sb.Stop();
                 if (isIn) Reset(el);
                 else el.Opacity = 0;

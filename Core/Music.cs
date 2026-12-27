@@ -6,10 +6,7 @@ using Windows.Web.Http;
 
 namespace MetroTunes.Core
 {
-    /// <summary>
-    /// Anonymous YouTube Music InnerTube client (WEB_REMIX). Requests live here; all parsing
-    /// is in <see cref="MusicParser"/>.
-    /// </summary>
+    /// <summary>Talks to YouTube Music without signing in. MusicParser reads the replies.</summary>
     public static class Music
     {
         private const string BaseUrl = "https://music.youtube.com/youtubei/v1/";
@@ -38,17 +35,14 @@ namespace MetroTunes.Core
             public JsonObject Reply;
         }
 
-        /// <summary>
-        /// responseContext.visitorData from the first reply; sent back as X-Goog-Visitor-Id and
-        /// context.client.visitorData. Shared with <see cref="Streams"/>.
-        /// </summary>
+        /// <summary>Visitor id from YouTube's first reply. Sent with every later request, also by Streams.</summary>
         internal static string VisitorData
         {
             get { lock (Gate) return _visitorData; }
             set { lock (Gate) _visitorData = value; }
         }
 
-        /// <summary>Two-letter "gl" region from the user's home region, "US" if unknown.</summary>
+        /// <summary>The user's two-letter country code, "US" if unknown.</summary>
         internal static string Region
         {
             get
@@ -73,7 +67,7 @@ namespace MetroTunes.Core
 
         private static bool IsAsciiLetter(char c) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 
-        /// <summary>Stores visitorData only if none is set yet (check-and-set under the lock).</summary>
+        /// <summary>Saves the visitor id only if there is none yet.</summary>
         internal static void TrySetVisitorData(string v)
         {
             if (string.IsNullOrEmpty(v)) return;
@@ -179,10 +173,8 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Lyrics for a song, or null when YouTube Music has none (as ytmusicapi get_watch_playlist +
-        /// get_lyrics: the "next" reply's lyrics tab names an MPLY browseId). Asked as the mobile
-        /// client, its browse reply has the lines with their times; for songs without times, or if
-        /// that fails, the web reply's musicDescriptionShelfRenderer has the plain text.
+        /// A song's lyrics, or null when there are none. Asks as the mobile app first, because only that
+        /// gives the times. Else gets plain text from the web version. Same steps as ytmusicapi.
         /// </summary>
         public static async Task<Lyrics> LyricsAsync(string videoId)
         {
@@ -221,8 +213,8 @@ namespace MetroTunes.Core
         }
 
         /// <summary>
-        /// Lyrics for a track. Phone songs get those of the YouTube Music song they matched
-        /// (LocalMusic); without a match, null.
+        /// A song's lyrics. Songs on the phone use the YouTube Music song they match; without a match,
+        /// null.
         /// </summary>
         public static async Task<Lyrics> LyricsForAsync(Track t)
         {
@@ -232,7 +224,7 @@ namespace MetroTunes.Core
             if (string.IsNullOrEmpty(id)) return null;
             var lyrics = await LyricsAsync(id);
             var lines = lyrics?.Lines;
-            // A phone song can be a shorter cut than the one it matched: those times would be wrong.
+            // The file may be a different version of the song, so the times would be wrong.
             if (lines != null && t.Duration > 0 && lines[lines.Count - 1].Start.TotalSeconds > t.Duration) lyrics.Lines = null;
             return lyrics;
         }
@@ -275,8 +267,8 @@ namespace MetroTunes.Core
         private static DateTime _visitorRenewed;
 
         /// <summary>
-        /// Replaces a visitor id YouTube no longer accepts. False if refused is not worth replacing
-        /// again yet (at most once a minute, unless now); true if there is another one to try now.
+        /// Gets a new visitor id when YouTube refuses the old one, at most once a minute unless now is set.
+        /// True if there is another one to try.
         /// </summary>
         internal static async Task<bool> RenewVisitorAsync(string refused, bool now = false)
         {
@@ -291,7 +283,7 @@ namespace MetroTunes.Core
             return !string.IsNullOrEmpty(VisitorData);
         }
 
-        /// <summary>Makes sure VisitorData is set (one cached home request). Used by Streams.</summary>
+        /// <summary>Makes sure there is a visitor id. Used by Streams.</summary>
         internal static async Task EnsureVisitorAsync()
         {
             if (!string.IsNullOrEmpty(VisitorData)) return;
@@ -310,7 +302,7 @@ namespace MetroTunes.Core
             }
         }
 
-        // Tokens come URL-safe from the server and are passed through as-is (as ytmusicapi does).
+        // These tokens are already safe for a URL: send them as they are.
         private static string CtokenQuery(string token) =>
             "&ctoken=" + token + "&continuation=" + token + "&type=next";
 

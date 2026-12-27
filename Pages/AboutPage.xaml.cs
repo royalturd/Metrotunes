@@ -6,7 +6,7 @@ using Windows.UI.Xaml.Navigation;
 
 namespace MetroTunes
 {
-    /// <summary>The version, looking for updates, and the way to the error log.</summary>
+    /// <summary>Version, updates and a link to the error log.</summary>
     public sealed partial class AboutPage : Page
     {
         private bool _loading = true;   // the switch fires while the page fills
