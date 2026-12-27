@@ -3,10 +3,10 @@
 YouTube Music for Windows 10 Mobile, made to look and feel like the MixRadio app.
 Runs on the phone by itself, with no PC needed. Built for the Lumia 950 (ARM, build 15063+).
 
-[![Latest release](https://img.shields.io/github/v/release/royalturd/Metrotunes?style=flat-square&labelColor=1c1c1c&color=ff2e80&label=release)](https://github.com/royalturd/Metrotunes/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/royalturd/Metrotunes/total?style=flat-square&labelColor=1c1c1c&color=ff2e80)](https://github.com/royalturd/Metrotunes/releases)
-![Windows 10 Mobile, ARM](https://img.shields.io/badge/platform-Windows%2010%20Mobile%20%C2%B7%20ARM-ff2e80?style=flat-square&labelColor=1c1c1c)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-ff2e80?style=flat-square&labelColor=1c1c1c)](LICENSE)
+[![Latest release](https://flat.badgen.net/github/tag/royalturd/Metrotunes?color=ff2e80&labelColor=1c1c1c&label=release)](https://github.com/royalturd/Metrotunes/releases/latest)
+[![Downloads of the latest release](https://flat.badgen.net/github/assets-dl/royalturd/Metrotunes?color=ff2e80&labelColor=1c1c1c&label=latest%20downloads)](https://github.com/royalturd/Metrotunes/releases)
+![Windows 10 Mobile, ARM](docs/badge-platform.svg)
+[![License: GPL-3.0](docs/badge-license.svg)](LICENSE)
 
 <a href="https://metrostore.github.io/"><img src="docs/metrostore-badge.png" width="208" alt="Available on MetroStore"></a>
 
@@ -90,7 +90,7 @@ The ID and secret stay on the phone.
 
 ## License
 
-Copyright (C) 2026 royalturd. MetroTunes is free software under the [GNU General Public License v3.0](LICENSE):
+MetroTunes is free software under the [GNU General Public License v3.0](LICENSE):
 you may use, change and share it, and if you publish a changed version you publish its source under the same license.
 It comes with no warranty.
 
