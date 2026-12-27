@@ -3,6 +3,13 @@
 YouTube Music for Windows 10 Mobile, made to look and feel like the MixRadio app.
 Runs on the phone by itself, with no PC needed. Built for the Lumia 950 (ARM, build 15063+).
 
+[![Latest release](https://img.shields.io/github/v/release/royalturd/Metrotunes?style=flat-square&labelColor=1c1c1c&color=ff2e80&label=release)](https://github.com/royalturd/Metrotunes/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/royalturd/Metrotunes/total?style=flat-square&labelColor=1c1c1c&color=ff2e80)](https://github.com/royalturd/Metrotunes/releases)
+![Windows 10 Mobile, ARM](https://img.shields.io/badge/platform-Windows%2010%20Mobile%20%C2%B7%20ARM-ff2e80?style=flat-square&labelColor=1c1c1c)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-ff2e80?style=flat-square&labelColor=1c1c1c)](LICENSE)
+
+<a href="https://metrostore.github.io/"><img src="docs/metrostore-badge.png" width="208" alt="Available on MetroStore"></a>
+
 ## Features
 
 - Sign in with a code at google.com/device, the way a TV does
@@ -22,7 +29,7 @@ Runs on the phone by itself, with no PC needed. Built for the Lumia 950 (ARM, bu
 
 ## Mockups
 
-The design mockups each screen was built from (MixRadio's layout, scaled for Windows 10 Mobile).
+Mockups of the screens as they are in the app (MixRadio's layout, scaled for Windows 10 Mobile). The songs, artists and covers in them are made up.
 
 | Now playing | Home while playing |
 | --- | --- |
@@ -39,6 +46,14 @@ The design mockups each screen was built from (MixRadio's layout, scaled for Win
 | Screensaver | Screensaver timeout |
 | --- | --- |
 | ![Screensaver](docs/mockups/screensaver.png) | ![Screensaver timeout](docs/mockups/screensaver-timeout.png) |
+
+| Update checker | Your year in music |
+| --- | --- |
+| ![Update checker](docs/mockups/update-checker.png) | ![Your year in music](docs/mockups/year-in-music.png) |
+
+| About page | Error log |
+| --- | --- |
+| ![About page](docs/mockups/about-page.png) | ![Error log](docs/mockups/error-log.png) |
 
 ## Build and install
 
@@ -73,4 +88,12 @@ The ID and secret stay on the phone.
 - [x] Audio settings page
 - [ ] Settings page (blur, live tile on/off, account)
 
-Not affiliated with Google, YouTube, Nokia or MixRadio. For personal use.
+## License
+
+Copyright (C) 2026 royalturd. MetroTunes is free software under the [GNU General Public License v3.0](LICENSE):
+you may use, change and share it, and if you publish a changed version you publish its source under the same license.
+It comes with no warranty.
+
+MixRadio's icons and pictures (in `Assets/mr` and the player) belong to their owners and are not covered by this license.
+
+Not affiliated with Google, YouTube, Nokia or MixRadio.
