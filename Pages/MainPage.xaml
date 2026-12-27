@@ -129,6 +129,9 @@
                     <FontIcon Glyph="&#xE897;" />
                 </AppBarButton.Icon>
             </AppBarButton>
+            <CommandBar.SecondaryCommands>
+                <AppBarButton Label="your year in music" Click="Year_Click" />
+            </CommandBar.SecondaryCommands>
         </CommandBar>
     </Page.BottomAppBar>
 

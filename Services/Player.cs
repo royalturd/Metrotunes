@@ -387,6 +387,7 @@ namespace MetroTunes.Services
                 _failStreak = 0;
                 RecordPlaying();
             }
+            TrackHistory(sender.PlaybackState == MediaPlaybackState.Playing);
             Raise();
         }
 
@@ -535,7 +536,22 @@ namespace MetroTunes.Services
             // Gapless: the next song is open already and the player never leaves the playing state.
             if (args.NewItem != null && args.NewItem.Source.IsOpen
                 && _mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) RecordPlaying();
+            TrackHistory(_mp.PlaybackSession.PlaybackState == MediaPlaybackState.Playing);
             Raise();
+        }
+
+        /// <summary>Tells the play history which song plays, or that it stopped.</summary>
+        private void TrackHistory(bool playing)
+        {
+            Track t = null;
+            MediaPlaybackItem item;
+            lock (_gate)
+            {
+                item = _list?.CurrentItem;
+                int k = item == null ? -1 : _items.IndexOf(item);
+                if (k >= 0 && k < _queue.Count) t = _queue[k];
+            }
+            PlayHistory.Update(t, t == null ? null : item, playing);
         }
 
         private void OnItemFailed(MediaPlaybackList sender, MediaPlaybackItemFailedEventArgs args)

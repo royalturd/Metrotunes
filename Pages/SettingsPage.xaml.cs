@@ -36,6 +36,7 @@ namespace MetroTunes
             LockArtSwitch.IsOn = LockScreenArt.Enabled;
             BlurSwitch.IsOn = Backdrop.Blur;
             LocalSwitch.IsOn = LocalMusic.Allowed;
+            HistorySwitch.IsOn = PlayHistory.Enabled;
             MusicOnlySwitch.IsOn = Google.LikedMusicOnly;
             WifiSwitch.IsOn = AudioQuality.HighOnWifi;
             CellSwitch.IsOn = AudioQuality.HighOnCellular;
@@ -130,6 +131,36 @@ namespace MetroTunes
         private void Local_Toggled(object sender, RoutedEventArgs e)
         {
             if (!_loading) LocalMusic.Allowed = LocalSwitch.IsOn;
+        }
+
+        private void History_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!_loading) PlayHistory.Enabled = HistorySwitch.IsOn;
+        }
+
+        private async void ClearHistory_Click(object sender, RoutedEventArgs e)
+        {
+            ClearHistoryButton.IsEnabled = false;
+            try
+            {
+                var ask = new Windows.UI.Popups.MessageDialog(
+                    "this deletes the plays saved for your year in music, for every year. it can't be undone.", "clear history?");
+                var clear = new Windows.UI.Popups.UICommand("clear");
+                ask.Commands.Add(clear);
+                ask.Commands.Add(new Windows.UI.Popups.UICommand("cancel"));
+                ask.DefaultCommandIndex = ask.CancelCommandIndex = 1;
+                if (await ask.ShowAsync() == clear)
+                {
+                    await PlayHistory.ClearAsync();
+                    Ui.Toast("play history cleared.");
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Append(ex);
+                Ui.Toast("couldn't clear the history.");
+            }
+            ClearHistoryButton.IsEnabled = true;
         }
 
         private void About_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(AboutPage));

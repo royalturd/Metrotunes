@@ -585,6 +585,8 @@ namespace MetroTunes
 
         private void Settings_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(SettingsPage));
 
+        private void Year_Click(object sender, RoutedEventArgs e) => Nav.Go(typeof(YearPage));
+
         private void Liked_Click(object sender, RoutedEventArgs e)
         {
             Nav.Go(typeof(CollectionPage), new CollectionArgs

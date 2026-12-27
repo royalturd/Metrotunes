@@ -61,6 +61,14 @@
                 <ToggleSwitch x:Name="LocalSwitch" Header="look for music on this phone" OnContent="on" OffContent="off"
                               Toggled="Local_Toggled" />
 
+                <TextBlock Text="PLAY HISTORY" Style="{StaticResource SectionText}" />
+                <ToggleSwitch x:Name="HistorySwitch" Header="save what i play" OnContent="on" OffContent="off"
+                              Toggled="History_Toggled" />
+                <TextBlock Style="{StaticResource NoteText}" Text="used for your year in music. it stays on this phone." />
+                <Button x:Name="ClearHistoryButton" Content="clear history" Style="{StaticResource TileButton}" Background="#FF333333"
+                        Width="150" Height="42" Margin="0,14,0,0" HorizontalAlignment="Left"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Click="ClearHistory_Click" />
+
                 <Button Style="{StaticResource LinkButton}" Margin="0,30,0,0" Click="About_Click">
                     <StackPanel>
                         <TextBlock Text="about" Style="{StaticResource LargeText}" />

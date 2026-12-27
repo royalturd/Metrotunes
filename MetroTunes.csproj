@@ -84,6 +84,8 @@
     <Compile Include="Core\LocalMusic.cs" />
     <Compile Include="Core\ShelfCache.cs" />
     <Compile Include="Core\Updates.cs" />
+    <Compile Include="Core\PlayHistory.cs" />
+    <Compile Include="Core\PlayStats.cs" />
     <Compile Include="Core\LogReport.cs" />
     <Compile Include="Pages\PhoneMusicView.xaml.cs">
       <DependentUpon>PhoneMusicView.xaml</DependentUpon>
@@ -99,6 +101,9 @@
     </Compile>
     <Compile Include="Pages\AboutPage.xaml.cs">
       <DependentUpon>AboutPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\YearPage.xaml.cs">
+      <DependentUpon>YearPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\UpdatePage.xaml.cs">
       <DependentUpon>UpdatePage.xaml</DependentUpon>
@@ -167,6 +172,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\AboutPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\YearPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
