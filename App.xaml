@@ -133,7 +133,7 @@
         </Style>
 
         <!-- WP8-style application bar: minimized, chrome colour at 0.7 -->
-        <SolidColorBrush x:Key="AppBarBrush" Color="#B21F1F1F" />
+        <SolidColorBrush x:Key="AppBarBrush" Color="#FF161616" />
 
         <!-- Header for a pivot nested inside a hub item -->
         <DataTemplate x:Key="SubPivotHeader">
