@@ -262,15 +262,56 @@ namespace MetroTunes
             if (string.IsNullOrEmpty(url)) return null;
             if (url.StartsWith("//")) url = "https:" + url;
             Uri u;
-            return Uri.TryCreate(url, UriKind.Absolute, out u) ? u : null;
+            return Uri.TryCreate(VideoThumb(url, "mqdefault") ?? url, UriKind.Absolute, out u) ? u : null;
         }
 
-        /// <summary>Bitmap decoded at a fixed physical width (at most MaxDecode) to keep memory low.</summary>
+        /// <summary>
+        /// A video's thumbnail without black bars. YouTube's 4:3 sizes (hqdefault, sddefault, default) have them
+        /// built in above and below the wide picture; the 16:9 ones don't: mqdefault (320x180, always there)
+        /// and hq720 (1280x720, not for every video). Null for anything else, also for the signed links
+        /// (?sqp=), which are cut to size already.
+        /// </summary>
+        public static string VideoThumb(string url, string size)
+        {
+            if (url == null || url.IndexOf("ytimg.com/vi/", StringComparison.OrdinalIgnoreCase) < 0 || url.IndexOf('?') >= 0) return null;
+            int slash = url.LastIndexOf('/');
+            switch (url.Substring(slash + 1))
+            {
+                case "default.jpg":
+                case "0.jpg":
+                case "mqdefault.jpg":
+                case "hqdefault.jpg":
+                case "sddefault.jpg":
+                    return url.Substring(0, slash + 1) + size + ".jpg";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Square art decoded at a fixed physical size (at most MaxDecode) to keep memory low. Of a wide
+        /// video thumbnail that is the height, as the square shows its middle.
+        /// </summary>
         public static BitmapImage Bitmap(string url, int decodeWidth)
         {
             var u = Img(url);
             if (u == null) return null;
-            return new BitmapImage { DecodePixelWidth = Math.Max(1, Math.Min(decodeWidth, MaxDecode)), UriSource = u };
+            int size = Math.Max(1, Math.Min(decodeWidth, MaxDecode));
+            if (u.Host.EndsWith("ytimg.com", StringComparison.OrdinalIgnoreCase))
+            {
+                var sharp = size > 180 ? VideoThumb(url, "hq720") : null;
+                Uri big;
+                if (sharp != null && Uri.TryCreate(sharp, UriKind.Absolute, out big))
+                {
+                    var bmp = new BitmapImage { DecodePixelHeight = size };
+                    ExceptionRoutedEventHandler missing = null;
+                    missing = (s, e) => { bmp.ImageFailed -= missing; bmp.UriSource = u; };
+                    bmp.ImageFailed += missing;
+                    bmp.UriSource = big;
+                    return bmp;
+                }
+                return new BitmapImage { DecodePixelHeight = size, UriSource = u };
+            }
+            return new BitmapImage { DecodePixelWidth = size, UriSource = u };
         }
 
         private static int _maxDecode;

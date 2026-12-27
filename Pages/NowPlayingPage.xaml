@@ -55,7 +55,7 @@
         </Grid.RowDefinitions>
 
         <!-- Background art at 0.75 on black -->
-        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.75" IsHitTestVisible="False" />
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.75" IsHitTestVisible="False" />
 
         <!-- Title bar -->
         <Grid Height="45" VerticalAlignment="Top" Background="{StaticResource TitleBarBrush}">
@@ -73,8 +73,8 @@
                     <StackPanel Margin="18,0,18,3.75" VerticalAlignment="Bottom" Orientation="Horizontal">
                         <!-- 146 px art (WP8 194 px) -->
                         <Grid x:Name="ArtBox" Width="145.5" Height="145.5" Background="{StaticResource MixAccentBrush}">
-                            <Image Source="ms-appx:///Assets/mr/DefaultArtwork300.png" Stretch="UniformToFill" />
-                            <Image x:Name="Art" Stretch="UniformToFill" />
+                            <Image Source="ms-appx:///Assets/mr/DefaultArtwork300.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <Grid>
                             <StackPanel x:Name="InfoBox" VerticalAlignment="Top">

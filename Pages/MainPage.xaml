@@ -17,11 +17,8 @@
         <!-- Mix tile: art with a 45 px accent strip carrying the name (WP8 207 px, 18 px gap) -->
         <DataTemplate x:Key="MixTile" x:DataType="core:Item">
             <Grid Width="155" Height="155" Margin="0,0,13.5,13.5" Background="{StaticResource MixAccentBrush}">
-                <Image Stretch="UniformToFill">
-                    <Image.Source>
-                        <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                    </Image.Source>
-                </Image>
+                <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 320)}" />
                 <Grid Height="45" VerticalAlignment="Bottom">
                     <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
                     <TextBlock Text="{x:Bind local:Ui.Lower(Title)}" Style="{StaticResource TileText}" Margin="9,0,9,0"
@@ -38,11 +35,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{StaticResource MixAccentBrush}" />
-                <Image Stretch="UniformToFill">
-                    <Image.Source>
-                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                    </Image.Source>
-                </Image>
+                <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 180)}" />
                 <StackPanel Grid.Column="1" Margin="9,13.5,0,0">
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
                     <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource NormalText}" Margin="0,-4,0,0" />
@@ -65,12 +59,9 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid Width="90" Height="90" Margin="0,0,9,0" VerticalAlignment="Top" Background="{StaticResource MixAccentBrush}">
-                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" />
-                    <Image Stretch="UniformToFill">
-                        <Image.Source>
-                            <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                        </Image.Source>
-                    </Image>
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 180)}" />
                 </Grid>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" Margin="0,13.5,0,0"
@@ -97,12 +88,9 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid Width="54" Height="54" Margin="0,0,9,0" VerticalAlignment="Top" Background="{StaticResource MixAccentBrush}">
-                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" />
-                    <Image Stretch="UniformToFill">
-                        <Image.Source>
-                            <BitmapImage DecodePixelWidth="108" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                        </Image.Source>
-                    </Image>
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 108)}" />
                 </Grid>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
@@ -151,7 +139,7 @@
         </Grid.RowDefinitions>
 
         <!-- Hub background: current track art under a black 0.3 veil -->
-        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
         <Rectangle Grid.RowSpan="2" Fill="Black" Opacity="0.3" IsHitTestVisible="False" />
 
         <!-- Not in MixRadio (its hub had no title bar): the top bar with the play time, only while a
@@ -188,7 +176,7 @@
                                     <Grid.Clip>
                                         <RectangleGeometry Rect="0,0,171,171" />
                                     </Grid.Clip>
-                                    <Image x:Name="NowArt" Stretch="UniformToFill" />
+                                    <Image x:Name="NowArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Rectangle x:Name="NowShade" Fill="Black" Opacity="0.1" Visibility="Collapsed" />
                                     <TextBlock x:Name="NowName" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
                                                FontSize="18" Foreground="White" TextWrapping="Wrap" MaxHeight="51"
@@ -231,7 +219,7 @@
                                     Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
                                 <Grid>
                                     <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
-                                    <Image x:Name="Recent2Art" Stretch="UniformToFill" />
+                                    <Image x:Name="Recent2Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Grid x:Name="Recent2Band" Height="37.5" VerticalAlignment="Bottom" Visibility="Collapsed">
                                         <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
                                         <TextBlock x:Name="Recent2Name" Style="{StaticResource TileText}" FontSize="12"
@@ -247,7 +235,7 @@
                                     Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
                                 <Grid>
                                     <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
-                                    <Image x:Name="Recent0Art" Stretch="UniformToFill" />
+                                    <Image x:Name="Recent0Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Grid x:Name="Recent0Band" Height="37.5" VerticalAlignment="Bottom" Visibility="Collapsed">
                                         <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
                                         <TextBlock x:Name="Recent0Name" Style="{StaticResource TileText}" FontSize="12"
@@ -265,7 +253,7 @@
                                     Background="Transparent" Style="{StaticResource TileButton}" Click="Recent_Click">
                                 <Grid>
                                     <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
-                                    <Image x:Name="Recent1Art" Stretch="UniformToFill" />
+                                    <Image x:Name="Recent1Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Grid x:Name="Recent1Band" Height="37.5" VerticalAlignment="Bottom" Visibility="Collapsed">
                                         <Rectangle Fill="{StaticResource MixAccentBrush}" Opacity="0.6" />
                                         <TextBlock x:Name="Recent1Name" Style="{StaticResource TileText}" FontSize="12"

@@ -13,8 +13,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid Width="56" Height="56" VerticalAlignment="Top" Background="{StaticResource MixAccentBrush}">
-                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" Visibility="{x:Bind ArtVisible}" />
-                    <Image Stretch="UniformToFill" Visibility="{x:Bind ArtVisible}">
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork120.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind ArtVisible}" />
+                    <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind ArtVisible}">
                         <Image.Source>
                             <BitmapImage DecodePixelWidth="112" UriSource="{x:Bind Art}" />
                         </Image.Source>

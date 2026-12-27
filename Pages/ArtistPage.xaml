@@ -19,11 +19,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{StaticResource MixAccentBrush}" />
-                <Image Stretch="UniformToFill">
-                    <Image.Source>
-                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                    </Image.Source>
-                </Image>
+                <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 180)}" />
                 <StackPanel Grid.Column="1" Margin="9,10,0,0">
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
                     <TextBlock Text="{x:Bind Album}" Style="{StaticResource NormalText}" Margin="0,-2,0,0" />
@@ -39,11 +36,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Rectangle Fill="{StaticResource MixAccentBrush}" />
-                <Image Stretch="UniformToFill">
-                    <Image.Source>
-                        <BitmapImage DecodePixelWidth="180" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                    </Image.Source>
-                </Image>
+                <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 180)}" />
                 <StackPanel Grid.Column="1" Margin="9,10,0,0">
                     <TextBlock Text="{x:Bind Title}" Style="{StaticResource LargeBoldText}" />
                     <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource NormalText}" Margin="0,-2,0,0" />
@@ -55,12 +49,9 @@
         <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
             <StackPanel Width="155" Margin="0,0,13.5,18">
                 <Grid Width="155" Height="155" Background="{StaticResource MixAccentBrush}">
-                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" />
-                    <Image Stretch="UniformToFill">
-                        <Image.Source>
-                            <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                        </Image.Source>
-                    </Image>
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 320)}" />
                 </Grid>
                 <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
                            FontSize="{StaticResource FontSizeNormal}" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
@@ -76,7 +67,7 @@
         </Grid.RowDefinitions>
 
         <!-- Artist picture behind everything at 0.3 -->
-        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" Opacity="0.3" IsHitTestVisible="False" />
+        <Image x:Name="BackArt" Grid.RowSpan="2" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.3" IsHitTestVisible="False" />
 
         <!-- MixRadio puts the artist name, in capitals, only in the title bar (storeartistdrilldown.xaml:
              TitleBar.Text = MoreInfo.ArtistName); the pivot starts under it. -->
@@ -94,8 +85,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Hidden">
                     <StackPanel>
                         <Grid Width="155" Height="155" HorizontalAlignment="Left" Background="{StaticResource MixAccentBrush}">
-                            <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" />
-                            <Image x:Name="ArtistArt" Stretch="UniformToFill" />
+                            <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="ArtistArt" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <Button x:Name="RadioButton" Style="{StaticResource LinkButton}" Margin="0,18,0,0" Click="Radio_Click">
                             <TextBlock Text="start radio" Style="{StaticResource LargeText}" />

@@ -33,12 +33,9 @@
         <DataTemplate x:Key="ArtistTile" x:DataType="core:Item">
             <StackPanel Width="155" Margin="0,0,13.5,18">
                 <Grid Width="155" Height="155" Background="{StaticResource MixAccentBrush}">
-                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" />
-                    <Image Stretch="UniformToFill">
-                        <Image.Source>
-                            <BitmapImage DecodePixelWidth="320" UriSource="{x:Bind local:Ui.Img(ThumbUrl)}" />
-                        </Image.Source>
-                    </Image>
+                    <Image Source="ms-appx:///Assets/mr/DefaultArtist200.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Source="{x:Bind local:Ui.Bitmap(ThumbUrl, 320)}" />
                 </Grid>
                 <TextBlock Text="{x:Bind Title}" FontFamily="{StaticResource FontSemiBold}" FontWeight="Bold"
                            FontSize="{StaticResource FontSizeNormal}" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
@@ -74,8 +71,8 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Grid Width="150" Height="150" Margin="0,0,9,0" Background="{StaticResource MixAccentBrush}">
-                                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork200.png" Stretch="UniformToFill" />
-                                    <Image x:Name="Art" Stretch="UniformToFill" />
+                                    <Image Source="ms-appx:///Assets/mr/DefaultArtwork200.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image x:Name="Art" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="0,8,0,0">
                                     <TextBlock x:Name="NameText" Style="{StaticResource LargeBoldText}" TextWrapping="Wrap"

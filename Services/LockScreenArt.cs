@@ -167,9 +167,17 @@ namespace MetroTunes.Services
             {
                 var uri = Ui.Img(url);
                 // Phone songs keep their art in LocalFolder (ms-appdata), which HttpClient can't read.
-                var buf = uri.Scheme == "ms-appdata"
-                    ? await Windows.Storage.FileIO.ReadBufferAsync(await Windows.Storage.StorageFile.GetFileFromApplicationUriAsync(uri))
-                    : await Http.Client.GetBufferAsync(uri);
+                Windows.Storage.Streams.IBuffer buf = null;
+                var sharp = size > 180 ? Ui.VideoThumb(url, "hq720") : null;
+                if (sharp != null)
+                {
+                    try { buf = await Http.Client.GetBufferAsync(new Uri(sharp)); }
+                    catch (Exception) { }   // not every video has it
+                }
+                if (buf == null)
+                    buf = uri.Scheme == "ms-appdata"
+                        ? await Windows.Storage.FileIO.ReadBufferAsync(await Windows.Storage.StorageFile.GetFileFromApplicationUriAsync(uri))
+                        : await Http.Client.GetBufferAsync(uri);
                 using (var ms = new InMemoryRandomAccessStream())
                 {
                     await ms.WriteAsync(buf);
