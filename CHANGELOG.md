@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.1 (2026-12-30)
+## 1.4.0 (2026-12-30)
 
 ### Added
 - **Sign in without your own Google client**: tap sign in, scan the QR code and enter the code. Google shows an
