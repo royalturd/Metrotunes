@@ -70,13 +70,13 @@ Mockups of the screens as they are in the app (MixRadio's layout, scaled for Win
 The app works without signing in: search, mixes, charts, artist and album pages and streaming
 all need no account. Signing in adds your liked songs, playlists and like / dislike.
 
-The app ships without a Google client, so to sign in you bring your own. In Google Cloud
-Console, enable **YouTube Data API v3** and create an OAuth client of type
-**TVs and Limited Input devices**. Then in the app open my music, tap sign in, enter the
-client ID and secret, scan the QR code with another device and enter the code shown.
-The ID and secret stay on the phone.
+Open my music, tap sign in, scan the QR code with another device and enter the code shown.
 
-> **Google's "unverified app" warning.** Google has not verified the client you make, so while signing in you will see a page saying **Google hasn't verified this app**. That is expected: it is your own client. Check that it shows the name you gave it, then choose **Advanced** (or **Continue**) to go on. Never go on for a client you didn't make yourself.
+> **Google's "unverified app" warning.** Google has not verified MetroTunes, so while signing in you will see a page saying **Google hasn't verified this app**. Check that it names MetroTunes, then choose **Advanced** (or **Continue**) to go on. Until Google verifies it, only 100 people can sign in this way. If Google refuses, use your own client.
+
+To use your own Google client: in Google Cloud Console, enable **YouTube Data API v3** and create an
+OAuth client of type **TVs and Limited Input devices**. Then tap **use your own client** on the sign-in
+page and enter its ID and secret. They stay on the phone.
 
 ## To do
 

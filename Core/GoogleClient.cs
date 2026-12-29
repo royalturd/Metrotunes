@@ -1,7 +1,7 @@
 namespace MetroTunes.Core
 {
     /// <summary>
-    /// The Google client built into the app. Releases don't have one, so users enter their own to sign in.
+    /// The Google client built into the app. The file with it is not in git; without that file, users enter their own to sign in.
     /// The app works without signing in.
     /// </summary>
     internal static partial class GoogleClient

@@ -62,9 +62,10 @@ namespace MetroTunes
             SignedOutPanel.Visibility = Ui.Show(!showClient && !signedIn && _cts == null);
             CodePanel.Visibility = Ui.Show(!showClient && _cts != null);
             SignedInPanel.Visibility = Ui.Show(!showClient && signedIn && _cts == null);
-            // With the built-in client there is nothing to change.
-            ChangeClientOut.Visibility = ChangeClientIn.Visibility =
-                Ui.Show(configured && (!Google.HasBuiltInClient || Google.HasCustomClient));
+            // Google limits how many people can use the built-in client, so anyone can enter their own.
+            ChangeClientOut.Visibility = ChangeClientIn.Visibility = Ui.Show(configured);
+            ChangeClientOut.Content = ChangeClientIn.Content =
+                Google.HasBuiltInClient && !Google.HasCustomClient ? "use your own client" : "change client";
 
             if (showClient)
             {
